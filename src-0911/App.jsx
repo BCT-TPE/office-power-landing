@@ -12,8 +12,14 @@ export default function App() {
   const [formStatus, setFormStatus] = React.useState('idle');
   const [toast, setToast] = React.useState(null);
   const toastTimer = React.useRef(null);
+  const submitTimer = React.useRef(null);
+  const submittedForm = React.useRef(null);
+  const submitPending = React.useRef(false);
 
-  React.useEffect(() => () => window.clearTimeout(toastTimer.current), []);
+  React.useEffect(() => () => {
+    window.clearTimeout(toastTimer.current);
+    window.clearTimeout(submitTimer.current);
+  }, []);
 
   const showToast = (type, message) => {
     window.clearTimeout(toastTimer.current);
@@ -21,24 +27,26 @@ export default function App() {
     toastTimer.current = window.setTimeout(() => setToast(null), 4500);
   };
 
-  const submitDemoRequest = async (event) => {
-    event.preventDefault();
-    const form = event.currentTarget;
+  const submitDemoRequest = (event) => {
+    submitPending.current = true;
+    submittedForm.current = event.currentTarget;
     setFormStatus('submitting');
-    try {
-      await fetch(form.action, {
-        method: 'POST',
-        mode: 'no-cors',
-        body: new FormData(form),
-      });
-      form.reset();
-      setFormStatus('success');
-      showToast('success', t.finale.form.success);
-    } catch (error) {
-      console.error(error);
+    window.clearTimeout(submitTimer.current);
+    submitTimer.current = window.setTimeout(() => {
+      if (!submitPending.current) return;
+      submitPending.current = false;
       setFormStatus('error');
       showToast('error', t.finale.form.error);
-    }
+    }, 20000);
+  };
+
+  const completeDemoRequest = () => {
+    if (!submitPending.current) return;
+    submitPending.current = false;
+    window.clearTimeout(submitTimer.current);
+    submittedForm.current?.reset();
+    setFormStatus('success');
+    showToast('success', t.finale.form.success);
   };
 
   return <div className="site-shell">
@@ -62,12 +70,10 @@ export default function App() {
       </section>}
       <section className="final-invitation" id="demo">
         <div className="final-invitation-copy">
-          <span>{t.finale.eyebrow}</span>
-          <h2>{t.finale.title.split('\n').map((line, i) => <React.Fragment key={i}>{i > 0 && <br/>}{line}</React.Fragment>)}</h2>
-          <p>{t.finale.lede}</p>
-          <small>{t.finale.note}</small>
+          <h2 className={lang === 'en' ? 'is-en' : undefined}>{t.finale.title.split('\n').map((line) => <span className="final-title-line" key={line}>{line}</span>)}</h2>
+          <p className="final-invitation-body"><span>{t.finale.lede}</span><span>{t.finale.note}</span></p>
         </div>
-        <form className="demo-form" method="POST" action="https://officepower-website.pages.dev/api/demo" onSubmit={submitDemoRequest}>
+        <form className="demo-form" method="POST" action="https://officepower-website.pages.dev/api/demo" target="demo-submit-frame" onSubmit={submitDemoRequest}>
           <div className="demo-form-field">
             <label htmlFor="demo-name">{t.finale.form.name}</label>
             <input id="demo-name" name="name" autoComplete="name" required placeholder={t.finale.form.namePlaceholder}/>
@@ -92,6 +98,7 @@ export default function App() {
           <button className="demo-form-submit" type="submit" disabled={formStatus === 'submitting'}>{formStatus === 'submitting' ? t.finale.form.submitting : t.finale.cta}</button>
           <small className="demo-form-privacy">{t.finale.form.privacy}</small>
         </form>
+        <iframe className="demo-submit-frame" name="demo-submit-frame" title="" aria-hidden="true" tabIndex="-1" onLoad={completeDemoRequest}/>
       </section>
     </main>
     {toast && <div className={`demo-toast is-${toast.type}`} role="status" aria-live="polite">
