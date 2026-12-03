@@ -1,15 +1,19 @@
 import React from 'react';
 import OfficeTour from './components/OfficeTour';
 import CasePacks from './components/CasePacks';
+import DemoSelect from './components/DemoSelect';
 import { SHOW_CASE_STUDIES } from './config';
 import { useLang } from './i18n';
 import './refinement.css';
 import './atlas.css';
 
+const COMPANY_SIZES = ['1–50', '51–200', '201–1000', '1000+'];
+
 export default function App() {
   const { lang, setLang, t } = useLang();
   const [formStatus, setFormStatus] = React.useState('idle');
   const [dialog, setDialog] = React.useState(null);
+  const [companySize, setCompanySize] = React.useState(COMPANY_SIZES[0]);
   const submitTimer = React.useRef(null);
   const submittedForm = React.useRef(null);
   const submitPending = React.useRef(false);
@@ -71,6 +75,7 @@ export default function App() {
     submitPending.current = false;
     window.clearTimeout(submitTimer.current);
     submittedForm.current?.reset();
+    setCompanySize(COMPANY_SIZES[0]);
     setFormStatus('success');
     setDialog({ type: 'success', title: t.finale.form.successTitle, message: t.finale.form.success });
   };
@@ -114,12 +119,7 @@ export default function App() {
           </div>
           <div className="demo-form-field">
             <label htmlFor="demo-size">{t.finale.form.size}</label>
-            <select id="demo-size" name="size" defaultValue="1–50">
-              <option>1–50</option>
-              <option>51–200</option>
-              <option>201–1000</option>
-              <option>1000+</option>
-            </select>
+            <DemoSelect id="demo-size" name="size" value={companySize} onChange={setCompanySize} options={COMPANY_SIZES}/>
           </div>
           <button className="demo-form-submit" type="submit" disabled={formStatus === 'submitting'}>{formStatus === 'submitting' ? t.finale.form.submitting : t.finale.cta}</button>
           <small className="demo-form-privacy">{t.finale.form.privacy}</small>
