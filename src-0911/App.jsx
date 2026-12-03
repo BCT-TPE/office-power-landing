@@ -18,6 +18,34 @@ export default function App() {
     window.clearTimeout(submitTimer.current);
   }, []);
 
+  /* Keep the address bar clean: in-page links (#demo, #top) scroll without
+     adding a hash, and an old link that arrives with a hash still lands on
+     its section before the hash is removed. To undo, delete this effect. */
+  React.useEffect(() => {
+    const scrollToHash = (hash, behavior) => {
+      const id = decodeURIComponent(hash.slice(1));
+      const target = id === 'top' ? null : document.getElementById(id);
+      if (id !== 'top' && !target) return false;
+      if (target) target.scrollIntoView({ behavior, block: 'start' });
+      else window.scrollTo({ top: 0, behavior });
+      return true;
+    };
+    const cleanUrl = () => window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search);
+    const onClick = (event) => {
+      if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      const link = event.target.closest?.('a[href^="#"]');
+      if (!link) return;
+      const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      if (scrollToHash(link.getAttribute('href'), reduced ? 'auto' : 'smooth')) event.preventDefault();
+    };
+    if (window.location.hash) {
+      scrollToHash(window.location.hash, 'auto');
+      cleanUrl();
+    }
+    document.addEventListener('click', onClick);
+    return () => document.removeEventListener('click', onClick);
+  }, []);
+
   React.useEffect(() => {
     if (!dialog) return undefined;
     const previous = document.body.style.overflow;
