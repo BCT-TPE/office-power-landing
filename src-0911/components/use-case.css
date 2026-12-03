@@ -106,3 +106,7 @@
 
 /* Same orphan guard for the use-case copy. */
 .case-copy-inner h2,.case-description,.case-accordion li button,.case-readout>span{text-wrap:balance;line-break:strict}
+html[data-lang=en] .case-copy-inner h2{font-size:clamp(28px,2.9vw,40px);line-height:1.06}
+html[data-lang=en] .case-copy-inner h2 span{margin-top:9px}
+html[data-lang=en] .case-description{line-height:1.65;max-width:430px}
+@media(max-width:650px){html[data-lang=en] .case-copy-inner h2{font-size:22px}html[data-lang=en] .case-description{font-size:13px;line-height:1.5;max-width:320px}}

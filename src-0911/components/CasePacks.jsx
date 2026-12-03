@@ -1,6 +1,6 @@
 import React, { Component, lazy, Suspense, useEffect, useRef, useState } from 'react';
 import ScenarioClock from './scenario-time.jsx';
-import { scenarioBlurbs, scenarioHeadings, scenarioReadouts } from '../hr-packs';
+import { caseStudyContent } from '../hr-packs';
 import './use-case.css';
 
 // The 3D scenes are a vendored build artifact; see src-0911/vendor/.
@@ -11,14 +11,14 @@ class SceneBoundary extends Component {
   static getDerivedStateFromError() { return { failed: true }; }
   render() {
     return this.state.failed
-      ? <div className="case-scene-fallback">OP<span>HR Agent 隨時待命</span></div>
+      ? <div className="case-scene-fallback">OP<span>{this.props.fallback}</span></div>
       : this.props.children;
   }
 }
 
 // Mounted only once the stage is near the viewport, so the chunk is never
 // fetched for visitors who don't reach this section.
-function CaseScene({ kind, progress, entry, reduced, onReadyChange }) {
+function CaseScene({ kind, progress, entry, reduced, onReadyChange, copy }) {
   const host = useRef();
   const [near, setNear] = useState(false);
   useEffect(() => {
@@ -27,15 +27,17 @@ function CaseScene({ kind, progress, entry, reduced, onReadyChange }) {
     return () => observer.disconnect();
   }, []);
   return <div className="case-scene" ref={host} aria-hidden="true">
-    {near && <SceneBoundary>
-      <Suspense fallback={<div className="case-scene-fallback">OP<span>正在準備 HR 工作空間</span></div>}>
+    {near && <SceneBoundary fallback={copy.fallbackReady}>
+      <Suspense fallback={<div className="case-scene-fallback">OP<span>{copy.fallbackLoading}</span></div>}>
         <ScenarioScene onReadyChange={onReadyChange} kind={kind} progress={progress} entry={entry} reduced={reduced} />
       </Suspense>
     </SceneBoundary>}
   </div>;
 }
 
-export default function CasePacks({ packs }) {
+export default function CasePacks({ lang }) {
+  const copy = caseStudyContent[lang];
+  const { packs } = copy;
   const live = packs.find((pack) => pack.status === 'available');
   const editorial = useRef(), stage = useRef();
   const index = useRef(0), entry = useRef(0), playing = useRef(false), onScreen = useRef(false);
@@ -84,33 +86,33 @@ export default function CasePacks({ packs }) {
   const advance = () => { if (auto && !reduced) setActive((current) => (current + 1) % count); };
 
   const scenario = live.scenarios[active];
-  const readout = scenarioReadouts[active];
+  const readout = copy.readouts[active];
 
   return <ScenarioClock active scenario={active} replay={replay} playing={playing} onComplete={advance} entry={entry} reduced={reduced}>
     <div className="use-case-explorer case-journey" ref={editorial}>
       <div className={`case-stage case-stage--${scenario.visual}`} ref={stage}>
         <div className="case-grid" aria-hidden="true" />
-        <CaseScene onReadyChange={setReady} kind={scenario.visual} progress={index} entry={entry} reduced={reduced} />
+        <CaseScene onReadyChange={setReady} kind={scenario.visual} progress={index} entry={entry} reduced={reduced} copy={copy} />
         <div className="case-editorial">
           <header className="case-masthead">
-            <span>USE CASES</span>
-            <nav className="case-pack-label" aria-label="部門 Pack">
+            <span>{copy.masthead}</span>
+            <nav className="case-pack-label" aria-label={copy.packNavLabel}>
               {packs.map((pack) => <button key={pack.id} disabled={pack.status === 'soon'} aria-current={pack.id === live.id ? 'true' : undefined}>
-                {pack.label}{pack.status === 'soon' && <small>即將推出</small>}
+                {pack.label}{pack.status === 'soon' && <small>{pack.statusLabel}</small>}
               </button>)}
             </nav>
           </header>
-          <ol className="case-accordion" aria-label="HR 情境導覽">
+          <ol className="case-accordion" aria-label={copy.journeyLabel}>
             {live.scenarios.map((one, i) => {
               const open = i === active;
               return <li key={one.visual} className={open ? 'is-active' : i < active ? 'is-complete' : ''}>
                 <button onClick={() => choose(i)} aria-current={open ? 'step' : undefined} aria-expanded={open}>
-                  <span>0{i + 1}</span>{one.title.replace('試用期／合約到期提醒', '合約到期提醒')}
+                  <span>0{i + 1}</span>{one.title}
                 </button>
                 <div className="case-accordion-body" aria-hidden={!open}>
                   <div className="case-copy-inner" aria-live={open ? 'polite' : undefined}>
-                    <h2>{scenarioHeadings[i][0]}<span>{scenarioHeadings[i][1]}</span></h2>
-                    <p className="case-description">{scenarioBlurbs[i]}</p>
+                    <h2>{copy.headings[i][0]}<span>{copy.headings[i][1]}</span></h2>
+                    <p className="case-description">{copy.blurbs[i]}</p>
                   </div>
                 </div>
               </li>;
@@ -119,7 +121,7 @@ export default function CasePacks({ packs }) {
         </div>
         {active > 1 && <div className="case-readout" key={scenario.visual}>
           <strong>{readout[0]}<small>{readout[1]}</small></strong>
-          <span>{readout[2]}<small>情境示意</small></span>
+          <span>{readout[2]}<small>{copy.readoutNote}</small></span>
         </div>}
       </div>
     </div>

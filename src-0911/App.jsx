@@ -1,7 +1,6 @@
 import React from 'react';
 import OfficeTour from './components/OfficeTour';
 import CasePacks from './components/CasePacks';
-import { hrPacks } from './hr-packs';
 import { SHOW_CASE_STUDIES } from './config';
 import { useLang } from './i18n';
 import './refinement.css';
@@ -10,22 +9,21 @@ import './atlas.css';
 export default function App() {
   const { lang, setLang, t } = useLang();
   const [formStatus, setFormStatus] = React.useState('idle');
-  const [toast, setToast] = React.useState(null);
-  const toastTimer = React.useRef(null);
+  const [dialog, setDialog] = React.useState(null);
   const submitTimer = React.useRef(null);
   const submittedForm = React.useRef(null);
   const submitPending = React.useRef(false);
 
   React.useEffect(() => () => {
-    window.clearTimeout(toastTimer.current);
     window.clearTimeout(submitTimer.current);
   }, []);
 
-  const showToast = (type, message) => {
-    window.clearTimeout(toastTimer.current);
-    setToast({ type, message });
-    toastTimer.current = window.setTimeout(() => setToast(null), 4500);
-  };
+  React.useEffect(() => {
+    if (!dialog) return undefined;
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => { document.body.style.overflow = previous; };
+  }, [dialog]);
 
   const submitDemoRequest = (event) => {
     submitPending.current = true;
@@ -36,7 +34,7 @@ export default function App() {
       if (!submitPending.current) return;
       submitPending.current = false;
       setFormStatus('error');
-      showToast('error', t.finale.form.error);
+      setDialog({ type: 'error', title: t.finale.form.errorTitle, message: t.finale.form.error });
     }, 20000);
   };
 
@@ -46,7 +44,7 @@ export default function App() {
     window.clearTimeout(submitTimer.current);
     submittedForm.current?.reset();
     setFormStatus('success');
-    showToast('success', t.finale.form.success);
+    setDialog({ type: 'success', title: t.finale.form.successTitle, message: t.finale.form.success });
   };
 
   return <div className="site-shell">
@@ -66,7 +64,7 @@ export default function App() {
     <main>
       <OfficeTour/>
       {SHOW_CASE_STUDIES && <section className="product-details" id="usecases">
-        <CasePacks packs={hrPacks}/>
+        <CasePacks lang={lang}/>
       </section>}
       <section className="final-invitation" id="demo">
         <div className="final-invitation-copy">
@@ -101,10 +99,13 @@ export default function App() {
         <iframe className="demo-submit-frame" name="demo-submit-frame" title="" aria-hidden="true" tabIndex="-1" onLoad={completeDemoRequest}/>
       </section>
     </main>
-    {toast && <div className={`demo-toast is-${toast.type}`} role="status" aria-live="polite">
-      <span className="demo-toast-icon" aria-hidden="true">{toast.type === 'success' ? '✓' : '!'}</span>
-      <span>{toast.message}</span>
-      <button type="button" onClick={() => setToast(null)} aria-label={t.finale.form.closeToast}>×</button>
+    {dialog && <div className="demo-dialog-backdrop">
+      <section className={`demo-dialog is-${dialog.type}`} role="dialog" aria-modal="true" aria-labelledby="demo-dialog-title" aria-describedby="demo-dialog-message" onKeyDown={(event) => { if (event.key === 'Tab') event.preventDefault(); }}>
+        <span className="demo-dialog-icon" aria-hidden="true">{dialog.type === 'success' ? '✓' : '!'}</span>
+        <h2 id="demo-dialog-title">{dialog.title}</h2>
+        <p id="demo-dialog-message">{dialog.message}</p>
+        <button type="button" autoFocus onClick={() => { setDialog(null); setFormStatus('idle'); }}>{t.finale.form.confirmDialog}</button>
+      </section>
     </div>}
     <footer className="site-footer"><a className="brand" href="#top"><strong>{t.brand}</strong></a><span>{t.footer.tagline}</span><span>{t.footer.copyright}</span></footer>
   </div>;
