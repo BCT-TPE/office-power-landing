@@ -131,7 +131,6 @@ export const copy = {
     },
     metrics: [['15', 'min', 'to launch'], ['0', 'sec', 'latency'], ['100', '%', 'budget control']],
     finale: {
-      eyebrow: 'YOUR NEXT WORKSPACE',
       title: 'Hand the next step\nto your AI team.',
       lede: 'Bring your real scenarios to a 30-minute demo.',
       cta: 'Book a Demo',
@@ -254,7 +253,6 @@ export const copy = {
     },
     metrics: [['15', '分鐘', '快速上線'], ['0', '秒', '延遲'], ['100', '%', '預算可控']],
     finale: {
-      eyebrow: 'YOUR NEXT WORKSPACE',
       title: '把下一步，\n交給你的 AI 團隊。',
       lede: '用你們的真實情境，預約一場 30 分鐘 Demo。',
       cta: '預約 Demo',
