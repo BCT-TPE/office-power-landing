@@ -28,7 +28,39 @@ export default function App() {
       {SHOW_CASE_STUDIES && <section className="product-details" id="usecases">
         <CasePacks packs={hrPacks}/>
       </section>}
-      <section className="final-invitation" id="demo"><span>{t.finale.eyebrow}</span><h2>{t.finale.title.split('\n').map((line, i) => <React.Fragment key={i}>{i > 0 && <br/>}{line}</React.Fragment>)}</h2><p>{t.finale.lede}</p><a className="header-cta" href="https://officepower-website.pages.dev/#cta" target="_blank" rel="noreferrer">{t.finale.cta}</a><small>{t.finale.note}</small></section>
+      <section className="final-invitation" id="demo">
+        <div className="final-invitation-copy">
+          <span>{t.finale.eyebrow}</span>
+          <h2>{t.finale.title.split('\n').map((line, i) => <React.Fragment key={i}>{i > 0 && <br/>}{line}</React.Fragment>)}</h2>
+          <p>{t.finale.lede}</p>
+          <small>{t.finale.note}</small>
+        </div>
+        <form className="demo-form" method="POST" action="https://officepower-website.pages.dev/api/demo">
+          <div className="demo-form-field">
+            <label htmlFor="demo-name">{t.finale.form.name}</label>
+            <input id="demo-name" name="name" autoComplete="name" required placeholder={t.finale.form.namePlaceholder}/>
+          </div>
+          <div className="demo-form-field">
+            <label htmlFor="demo-company">{t.finale.form.company}</label>
+            <input id="demo-company" name="company" autoComplete="organization" required placeholder={t.finale.form.companyPlaceholder}/>
+          </div>
+          <div className="demo-form-field">
+            <label htmlFor="demo-email">{t.finale.form.email}</label>
+            <input id="demo-email" type="email" name="email" autoComplete="email" required placeholder="you@company.com"/>
+          </div>
+          <div className="demo-form-field">
+            <label htmlFor="demo-size">{t.finale.form.size}</label>
+            <select id="demo-size" name="size" defaultValue="1–50">
+              <option>1–50</option>
+              <option>51–200</option>
+              <option>201–1000</option>
+              <option>1000+</option>
+            </select>
+          </div>
+          <button className="demo-form-submit" type="submit">{t.finale.cta}</button>
+          <small className="demo-form-privacy">{t.finale.form.privacy}</small>
+        </form>
+      </section>
     </main>
     <footer className="site-footer"><a className="brand" href="#top"><strong>{t.brand}</strong></a><span>{t.footer.tagline}</span><span>{t.footer.copyright}</span></footer>
   </div>;
