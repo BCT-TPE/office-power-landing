@@ -9,6 +9,38 @@ import './atlas.css';
 
 export default function App() {
   const { lang, setLang, t } = useLang();
+  const [formStatus, setFormStatus] = React.useState('idle');
+  const [toast, setToast] = React.useState(null);
+  const toastTimer = React.useRef(null);
+
+  React.useEffect(() => () => window.clearTimeout(toastTimer.current), []);
+
+  const showToast = (type, message) => {
+    window.clearTimeout(toastTimer.current);
+    setToast({ type, message });
+    toastTimer.current = window.setTimeout(() => setToast(null), 4500);
+  };
+
+  const submitDemoRequest = async (event) => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    setFormStatus('submitting');
+    try {
+      await fetch(form.action, {
+        method: 'POST',
+        mode: 'no-cors',
+        body: new FormData(form),
+      });
+      form.reset();
+      setFormStatus('success');
+      showToast('success', t.finale.form.success);
+    } catch (error) {
+      console.error(error);
+      setFormStatus('error');
+      showToast('error', t.finale.form.error);
+    }
+  };
+
   return <div className="site-shell">
     <header className="site-header">
       <a className="brand" href="#top" aria-label="Office Power home"><img className="brand-robot-icon" src={`${import.meta.env.BASE_URL}officepower-icon.svg`} alt="" /><strong>{t.brand}</strong></a>
@@ -35,7 +67,7 @@ export default function App() {
           <p>{t.finale.lede}</p>
           <small>{t.finale.note}</small>
         </div>
-        <form className="demo-form" method="POST" action="https://officepower-website.pages.dev/api/demo">
+        <form className="demo-form" method="POST" action="https://officepower-website.pages.dev/api/demo" onSubmit={submitDemoRequest}>
           <div className="demo-form-field">
             <label htmlFor="demo-name">{t.finale.form.name}</label>
             <input id="demo-name" name="name" autoComplete="name" required placeholder={t.finale.form.namePlaceholder}/>
@@ -57,11 +89,16 @@ export default function App() {
               <option>1000+</option>
             </select>
           </div>
-          <button className="demo-form-submit" type="submit">{t.finale.cta}</button>
+          <button className="demo-form-submit" type="submit" disabled={formStatus === 'submitting'}>{formStatus === 'submitting' ? t.finale.form.submitting : t.finale.cta}</button>
           <small className="demo-form-privacy">{t.finale.form.privacy}</small>
         </form>
       </section>
     </main>
+    {toast && <div className={`demo-toast is-${toast.type}`} role="status" aria-live="polite">
+      <span className="demo-toast-icon" aria-hidden="true">{toast.type === 'success' ? '✓' : '!'}</span>
+      <span>{toast.message}</span>
+      <button type="button" onClick={() => setToast(null)} aria-label={t.finale.form.closeToast}>×</button>
+    </div>}
     <footer className="site-footer"><a className="brand" href="#top"><strong>{t.brand}</strong></a><span>{t.footer.tagline}</span><span>{t.footer.copyright}</span></footer>
   </div>;
 }
