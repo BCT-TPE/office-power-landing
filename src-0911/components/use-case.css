@@ -29,9 +29,9 @@
 .case-scene canvas{display:block}
 .case-scene-fallback{position:absolute;left:60%;top:40%;font:500 90px Archivo,sans-serif;color:#9baabd;display:flex;flex-direction:column;align-items:center}
 .case-scene-fallback span{font-size:13px}
-.case-readout{position:absolute;right:6vw;bottom:7%;display:flex;gap:16px;align-items:center;z-index:2;background:#e6e8edbb;padding:10px 14px;border-radius:8px;animation:case-copy-in .65s ease both;pointer-events:none}
-.case-readout>strong{font:400 clamp(35px,4vw,60px) Archivo,sans-serif;letter-spacing:-.06em}
-.case-readout strong small{font-size:17px;margin-left:6px}
+.case-readout{position:absolute;right:6vw;bottom:7%;display:flex;gap:20px;align-items:center;min-width:min(320px,86vw);box-sizing:border-box;z-index:2;background:#e6e8edbb;padding:12px 18px;border-radius:12px;animation:case-copy-in .65s ease both;pointer-events:none}
+.case-readout>strong{display:flex;align-items:baseline;white-space:nowrap;font:400 clamp(35px,4vw,60px) Archivo,sans-serif;letter-spacing:-.06em}
+.case-readout strong small{font-size:17px;letter-spacing:0;margin-left:10px}
 .case-readout>span{font-size:13px;color:#6f7d90;line-height:1.8}
 .case-readout>span small{display:block;font-size:13px;opacity:.7}
 .case-editorial{position:absolute;z-index:3;left:6vw;top:112px;bottom:46px;width:min(500px,36%);display:flex;flex-direction:column;justify-content:center;gap:48px;pointer-events:none}

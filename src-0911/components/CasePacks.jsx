@@ -18,7 +18,7 @@ class SceneBoundary extends Component {
 
 // Mounted only once the stage is near the viewport, so the chunk is never
 // fetched for visitors who don't reach this section.
-function CaseScene({ kind, progress, entry, reduced, onReadyChange, copy }) {
+function CaseScene({ kind, progress, entry, reduced, onReadyChange, copy, lang }) {
   const host = useRef();
   const [near, setNear] = useState(false);
   useEffect(() => {
@@ -29,7 +29,7 @@ function CaseScene({ kind, progress, entry, reduced, onReadyChange, copy }) {
   return <div className="case-scene" ref={host} aria-hidden="true">
     {near && <SceneBoundary fallback={copy.fallbackReady}>
       <Suspense fallback={<div className="case-scene-fallback">OP<span>{copy.fallbackLoading}</span></div>}>
-        <ScenarioScene onReadyChange={onReadyChange} kind={kind} progress={progress} entry={entry} reduced={reduced} />
+        <ScenarioScene key={lang} onReadyChange={onReadyChange} kind={kind} progress={progress} entry={entry} reduced={reduced} />
       </Suspense>
     </SceneBoundary>}
   </div>;
@@ -92,13 +92,13 @@ export default function CasePacks({ lang }) {
     <div className="use-case-explorer case-journey" ref={editorial}>
       <div className={`case-stage case-stage--${scenario.visual}`} ref={stage}>
         <div className="case-grid" aria-hidden="true" />
-        <CaseScene onReadyChange={setReady} kind={scenario.visual} progress={index} entry={entry} reduced={reduced} copy={copy} />
+        <CaseScene onReadyChange={setReady} kind={scenario.visual} progress={index} entry={entry} reduced={reduced} copy={copy} lang={lang} />
         <div className="case-editorial">
           <header className="case-masthead">
             <span>{copy.masthead}</span>
             <nav className="case-pack-label" aria-label={copy.packNavLabel}>
               {packs.map((pack) => <button key={pack.id} disabled={pack.status === 'soon'} aria-current={pack.id === live.id ? 'true' : undefined}>
-                {pack.label}{pack.status === 'soon' && <small>{pack.statusLabel}</small>}
+                {pack.label}
               </button>)}
             </nav>
           </header>
