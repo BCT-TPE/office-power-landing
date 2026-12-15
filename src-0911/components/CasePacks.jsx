@@ -1,10 +1,11 @@
 import React, { Component, lazy, Suspense, useEffect, useRef, useState } from 'react';
 import ScenarioClock from './scenario-time.jsx';
-import { caseStudyContent } from '../hr-packs';
+import { caseStudyContent, packDurations } from '../hr-packs';
 import './use-case.css';
 
 // The 3D scenes are a vendored build artifact; see src-0911/vendor/.
 const ScenarioScene = lazy(() => import('../vendor/ScenarioScene.chunk.js'));
+const SalesScene = lazy(() => import('./SalesScene.jsx'));
 
 class SceneBoundary extends Component {
   state = { failed: false };
@@ -18,7 +19,7 @@ class SceneBoundary extends Component {
 
 // Mounted only once the stage is near the viewport, so the chunk is never
 // fetched for visitors who don't reach this section.
-function CaseScene({ kind, progress, entry, reduced, onReadyChange, copy, lang }) {
+function CaseScene({ pack, kind, progress, entry, reduced, onReadyChange, fallbackReady, fallbackLoading, lang }) {
   const host = useRef();
   const [near, setNear] = useState(false);
   useEffect(() => {
@@ -27,9 +28,11 @@ function CaseScene({ kind, progress, entry, reduced, onReadyChange, copy, lang }
     return () => observer.disconnect();
   }, []);
   return <div className="case-scene" ref={host} aria-hidden="true">
-    {near && <SceneBoundary fallback={copy.fallbackReady}>
-      <Suspense fallback={<div className="case-scene-fallback">OP<span>{copy.fallbackLoading}</span></div>}>
-        <ScenarioScene key={lang} onReadyChange={onReadyChange} kind={kind} progress={progress} entry={entry} reduced={reduced} />
+    {near && <SceneBoundary fallback={fallbackReady}>
+      <Suspense fallback={<div className="case-scene-fallback">OP<span>{fallbackLoading}</span></div>}>
+        {pack === 'sales'
+          ? <SalesScene key={lang} onReadyChange={onReadyChange} kind={kind} reduced={reduced} lang={lang} />
+          : <ScenarioScene key={lang} onReadyChange={onReadyChange} kind={kind} progress={progress} entry={entry} reduced={reduced} />}
       </Suspense>
     </SceneBoundary>}
   </div>;
@@ -38,7 +41,10 @@ function CaseScene({ kind, progress, entry, reduced, onReadyChange, copy, lang }
 export default function CasePacks({ lang }) {
   const copy = caseStudyContent[lang];
   const { packs } = copy;
-  const live = packs.find((pack) => pack.status === 'available');
+  const available = packs.filter((pack) => pack.status === 'available');
+  const [packId, setPackId] = useState(available[0].id);
+  const live = available.find((pack) => pack.id === packId) || available[0];
+  const isSales = live.id === 'sales';
   const editorial = useRef(), stage = useRef();
   const index = useRef(0), entry = useRef(0), playing = useRef(false), onScreen = useRef(false);
   const [active, setActive] = useState(0);
@@ -83,43 +89,55 @@ export default function CasePacks({ lang }) {
 
   // Picking a scenario by hand stops the walkthrough advancing on its own.
   const choose = (next) => { setAuto(false); setActive(next); setReplay((n) => n + 1); };
+  const switchPack = (id) => {
+    if (id === live.id) return;
+    setReady(false);
+    setPackId(id);
+    setActive(0);
+    setAuto(true);
+    setReplay((n) => n + 1);
+  };
   const advance = () => { if (auto && !reduced) setActive((current) => (current + 1) % count); };
 
   const scenario = live.scenarios[active];
-  const readout = copy.readouts[active];
+  const readout = isSales ? null : copy.readouts[active];
+  const fallbackReady = live.fallbackReady || copy.fallbackReady;
+  const fallbackLoading = live.fallbackLoading || copy.fallbackLoading;
 
-  return <ScenarioClock active scenario={active} replay={replay} playing={playing} onComplete={advance} entry={entry} reduced={reduced}>
+  return <ScenarioClock active scenario={active} replay={replay} playing={playing} onComplete={advance} entry={entry} reduced={reduced} durations={packDurations[live.id]}>
     <div className="use-case-explorer case-journey" ref={editorial}>
-      <div className={`case-stage case-stage--${scenario.visual}`} ref={stage}>
+      <div className={`case-stage case-stage--${scenario.visual} case-pack--${live.id}`} ref={stage}>
         <div className="case-grid" aria-hidden="true" />
-        <CaseScene onReadyChange={setReady} kind={scenario.visual} progress={index} entry={entry} reduced={reduced} copy={copy} lang={lang} />
+        <CaseScene key={live.id} pack={live.id} onReadyChange={setReady} kind={scenario.visual} progress={index} entry={entry} reduced={reduced} fallbackReady={fallbackReady} fallbackLoading={fallbackLoading} lang={lang} />
         <div className="case-editorial">
           <header className="case-masthead">
             <span>{copy.masthead}</span>
             <nav className="case-pack-label" aria-label={copy.packNavLabel}>
-              {packs.map((pack) => <button key={pack.id} disabled={pack.status === 'soon'} aria-current={pack.id === live.id ? 'true' : undefined}>
+              {packs.map((pack) => <button key={pack.id} disabled={pack.status === 'soon'} onClick={() => switchPack(pack.id)} aria-current={pack.id === live.id ? 'true' : undefined}>
                 {pack.label}
               </button>)}
             </nav>
           </header>
-          <ol className="case-accordion" aria-label={copy.journeyLabel}>
+          <ol className="case-accordion" aria-label={live.journeyLabel || copy.journeyLabel}>
             {live.scenarios.map((one, i) => {
               const open = i === active;
-              return <li key={one.visual} className={open ? 'is-active' : i < active ? 'is-complete' : ''}>
+              const heading = one.heading || copy.headings[i];
+              const blurb = one.blurb || copy.blurbs[i];
+              return <li key={`${live.id}-${one.visual}`} className={open ? 'is-active' : i < active ? 'is-complete' : ''}>
                 <button onClick={() => choose(i)} aria-current={open ? 'step' : undefined} aria-expanded={open}>
                   <span>0{i + 1}</span>{one.title}
                 </button>
                 <div className="case-accordion-body" aria-hidden={!open}>
                   <div className="case-copy-inner" aria-live={open ? 'polite' : undefined}>
-                    <h2>{copy.headings[i][0]}<span>{copy.headings[i][1]}</span></h2>
-                    <p className="case-description">{copy.blurbs[i]}</p>
+                    <h2>{heading[0]}<span>{heading[1]}</span></h2>
+                    <p className="case-description">{blurb}</p>
                   </div>
                 </div>
               </li>;
             })}
           </ol>
         </div>
-        {active > 1 && <div className="case-readout" key={scenario.visual}>
+        {active > 1 && readout && <div className="case-readout" key={scenario.visual}>
           <strong>{readout[0]}<small>{readout[1]}</small></strong>
           <span>{readout[2]}<small>{copy.readoutNote}</small></span>
         </div>}

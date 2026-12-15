@@ -110,3 +110,9 @@ html[data-lang=en] .case-copy-inner h2{font-size:clamp(28px,2.9vw,40px);line-hei
 html[data-lang=en] .case-copy-inner h2 span{margin-top:9px}
 html[data-lang=en] .case-description{line-height:1.65;max-width:430px}
 @media(max-width:650px){html[data-lang=en] .case-copy-inner h2{font-size:22px}html[data-lang=en] .case-description{font-size:13px;line-height:1.5;max-width:320px}}
+
+/* Sales Pack keeps more of the meeting room visible and uses fully legible inactive rows. */
+@media (min-width:651px){.case-pack--sales .case-scene{-webkit-mask-image:linear-gradient(to right,transparent 0%,transparent 27%,#000 32%,#000 100%);mask-image:linear-gradient(to right,transparent 0%,transparent 27%,#000 32%,#000 100%)}}
+.case-pack--sales.case-stage:before{background:none}
+.case-pack--sales .case-accordion button{color:#596678;opacity:1}
+.case-pack--sales .case-accordion button:hover{color:#303945}
