@@ -24,7 +24,6 @@ export const caseStudyContent = {
           title: ['加班時數守門員', '月底出勤異常派件', '特休到期預警', '合約到期提醒', '補卡一句話完成'][index],
         })),
       },
-      { id: 'finance', label: '財務 Pack', status: 'soon' },
       {
         id: 'sales', label: '業務 Pack', status: 'available',
         journeyLabel: '業務情境導覽',
@@ -87,7 +86,6 @@ export const caseStudyContent = {
           title: ['Overtime guardrail', 'Attendance follow-up', 'Leave expiry alerts', 'Contract reminders', 'Fix a missed punch'][index],
         })),
       },
-      { id: 'finance', label: 'Finance Pack', status: 'soon' },
       {
         id: 'sales', label: 'Sales Pack', status: 'available',
         journeyLabel: 'Sales use case journey',
