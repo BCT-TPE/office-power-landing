@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useEffect, useMemo, useRef } from 'react';
+import React, { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { RoundedBox } from '@react-three/drei';
 import * as THREE from 'three';
@@ -38,6 +38,7 @@ const TEXT = {
     paid: '科技公司 第 1 期 · 已收款', issued: '物流公司 第 1 期 · 已開立',
     processing: '整理中…', reports: '週報 · 月報', funnelTitle: '銷售漏斗', prioLegend: ['高', '中', '低'], funnelStages: ['潛在客戶', '需求確認', '提案報價', '議價協商', '合約審閱', '待用印'], dealsUnit: '筆', genWeekly: '產生週報', genMonthly: '產生月報', slideTitle: 'APAC Pipeline Review・12 月', downloadDeck: '下載簡報', dlDone: '下載完成', checklist: ['週報摘要', '月報四類', '匯出就緒'],
     deals: ['科技公司', '生醫公司', '物流公司'],
+    appliedLine: '商機已更新', warnSub: '尚未建立期別', wonUnit: '成交', catUnit: '類', dealUnit: '筆',
     legend: [['進行中商機', 23], ['合約審閱', 4], ['待用印', 2], ['待開票', 3]],
   },
   en: {
@@ -59,6 +60,7 @@ const TEXT = {
     paid: 'Tech company · Instalment 1 · Paid', issued: 'Logistics company · Instalment 1 · Issued',
     processing: 'Preparing…', reports: 'Weekly · Monthly', funnelTitle: 'Sales funnel', prioLegend: ['High', 'Mid', 'Low'], funnelStages: ['Leads', 'Needs', 'Proposal', 'Negotiation', 'Contract', 'Sealing'], dealsUnit: 'deals', genWeekly: 'Generate weekly', genMonthly: 'Generate monthly', slideTitle: 'APAC Pipeline Review · December', downloadDeck: 'Download deck', dlDone: 'Download complete', checklist: ['Weekly summary', 'Monthly: 4 groups', 'Ready to export'],
     deals: ['Tech company', 'Biotech company', 'Logistics company'],
+    appliedLine: 'Deals updated', warnSub: 'No instalment schedule yet', wonUnit: 'won', catUnit: '', dealUnit: '',
     legend: [['Open opportunities', 23], ['Contract review', 4], ['Awaiting seal', 2], ['Invoice to issue', 3]],
   },
 };
@@ -71,35 +73,29 @@ const SHOTS = [
   { p: [5.0, 7.4, 6.9], t: [0.85, 0.95, -0.95] },   // 04 high angle over calendar and cards
   { p: [3.0, 2.9, 7.2], t: [0.9, 1.6, -1.6] },    // 05 close push on the report board
 ];
-const FIXED = { p: [3.6, 3.3, 7.4], t: [1.0, 1.6, -1.9] }; // review v2: one fixed camera for all five scenarios
+const FRAME = { zoom: .68, x: .2914, y: 0 }; // desktop zoom and view offset. 2026-12-16: whole Sales scene moved ~70 px left (x .34 → .2914); earlier pulled back so the bigger board and cabinets fit (was .8 / .39)
+const FIXED = { p: [.75, 5.2, 9.5], t: [.4, 1.5, -1.8] }; // review 2: one fixed camera for all five scenarios — higher and more frontal, HR-style diorama (was p [3.6, 3.3, 7.4] t [1.0, 1.6, -1.9])
 const CATS = ['High Probability', 'Opportunities to Act', 'Opportunities to Pursue', 'Closed Won']; // 05: product category names (English as written)
 const CAT_COUNTS = [3, 2, 2, 1];
 const MOVE = 2.2;
-// 05 only: camera moves (seconds). pushed = ~10% closer to the board; final = slightly pulled back and reframed right.
-const CAM5 = {
-  push: [7.2, 9.0],
-  back: [11.5, 13.0],
-  pushed: { p: [3.25, 3.15, 6.65], t: [0.95, 1.65, -1.95] },
-  final: { p: [3.75, 3.35, 7.75], t: [1.15, 1.6, -1.9] },
-}; // review v2: slow opening transition between scenarios (longer than the old 1.5 s)
 const ZOOM0 = { p: [2.82, 3.61, 3.25], t: [-0.35, 1.55, -2.0] }; // 01 close-up on the board
 const ZOOM_PIE = { p: [5.3, 3.0, 2.9], t: [2.3, 1.15, -2.2] }; // 01 close-up on the pie + legend
 // Scenario 01 beats, in seconds (whole scenario is 8 s).
-const B0 = {
-  toBoard: [.4, 1.5], count: 1.5, landed: 2.6, nod: [2.7, 3.35], pointBoard: [2.0, 3.3],
-  toPie: [3.1, 4.4], pie: 3.6, legend: 4.8, cards: [2.6, 3.1, 3.6, 4.1], pointPie: [4.5, 5.8], nod2: [4.9, 5.5],
-  toWide: [5.9, 7.2], hop: 7.2,
+const B0 = { // review 2: number lands by 0.95 s, KPI readout at 1.1 s, result held from ~1.4 s to 12 s
+  toBoard: [.1, .6], count: .15, landed: .95, nod: [1.0, 1.6], pointBoard: [.5, 1.7],
+  toPie: [1.8, 2.6], pie: 99, legend: 99, cards: [1.1, 1.1, 1.1, 1.1], pointPie: [2.3, 3.3], nod2: [2.6, 3.2],
+  toWide: [3.5, 4.5], hop: 4.5,
 };
 // Scenario 02 beats, in seconds (whole scenario is 8 s).
-const B1 = {
-  toLow: [.3, 1.3],    // start pose → low three-quarter on the board from the left
-  grow: [.4, 2.6],    // bars grow from 0
-  dolly: [3.4, 4.6],   // camera dollies right along the bars, rises a little
-  card: 3.0,          // right card 「需要跟進」 (after the dolly settles, so the card is never cut by the frame edge)
-  nod1: [3.3, 3.95], nod2: [5.1, 5.7],
-  point: [4.9, 6.3],
-  toEnd: [6.4, 7.6],   // pull back to the 02 end framing (not the 01 wide shot)
-  hop: 7.4,
+const B1 = { // review 2: bars grow 0.1–0.9 s, follow-up readout at 1.1 s
+  toLow: [.1, .6],
+  grow: [.1, .9],
+  dolly: [3.4, 4.6],   // unused (fixed camera)
+  card: 1.1,
+  nod1: [1.2, 1.8], nod2: [2.6, 3.2],
+  point: [1.5, 2.9],
+  toEnd: [3.4, 4.4],
+  hop: 4.2,
 };
 // 02 camera poses: position → target.
 const C2 = {
@@ -109,19 +105,17 @@ const C2 = {
   end: { p: [4.3, 2.3, 6.9], t: [.95, 1.65, -1.6] },    // medium, eye-level end framing: board + flag + right card + robot
 };
 // Scenario 03 beats, in seconds (whole scenario is 8 s).
-const B2 = {
-  fly: [0.0, 2.4],       // k1: envelopes fly in and settle into the 8-slot grid
-  glow: [2.5, 3.7],      // k2: 3 envelopes turn amber and glow
-  dialog: 2.9,           // k2: 「可更新 3 筆」 dialog pops in
-  cursor: [3.3, 3.6, 4.4],// cursor fades in 3.3–3.6, moves 3.6–4.4 onto 「全部套用」
-  click: 4.6,            // click
-  dialogOut: [5.1, 5.4],
-  done: [5.3, 5.9],      // k3: envelopes fade, big mint check
-  applied: 5.8,          // k3: right card 「更新套用完成」
-  descend: [.3, 1.8],    // camera: high left three-quarter → descending toward the board
-  toDialog: [2.3, 3.3],  // camera: glide toward the dialog on the right (settled before the dialog pops in)
-  toEnd: [6.0, 7.4],     // camera: rise and pull back to the 03 end framing
-  look: [.3, 1.4], nod1: [2.5, 3.15], point: [3.7, 5.1], nod2: [5.9, 6.5], hop: 7.4,
+const B2 = { // review 2: all envelopes fly in together (0–0.9 s), dialog at 1.3 s, applied at 3.8 s
+  fly: [0.0, .7], flyStep: .03,  // envelope i flies fly[0] + i*flyStep → fly[1] + i*flyStep
+  glow: [.85, 1.2], glowStep: .08, // 3 envelopes turn amber
+  dialog: 1.3,
+  cursor: [1.7, 1.9, 2.5],
+  click: 2.7,
+  dialogOut: [3.1, 3.4],
+  done: [3.3, 3.9],
+  applied: 3.8,
+  descend: [.3, 1.8], toDialog: [1.0, 1.6], toEnd: [4.6, 5.8],
+  look: [.1, .6], nod1: [1.0, 1.6], point: [1.8, 3.1], nod2: [3.9, 4.5], hop: 5.0,
 };
 const C3 = {
   start: { p: [-.6, 6.3, 7.4], t: [.5, 1.2, -1.3] },   // high, three-quarter from the left
@@ -130,17 +124,17 @@ const C3 = {
   end: { p: [5.9, 3.9, 8.3], t: [1.0, 1.35, -1.3] },   // pulled back and up, from the right
 };
 // Scenario 04 beats, in seconds (whole scenario is 8 s).
-const B3 = {
-  pull: [.6, 2.4],       // camera: close on the calendar → pull back, revealing the room and the right wall
-  cards: [2.7, 3.05, 3.4], // k2: three instalment cards pop in one by one (camera already settled)
-  cardsOut: [5.0, 5.35],
-  tile: [5.3, 6.0],      // k3: cell 18 grows into a glowing flat tile 「18 / 製造公司」
-  bell: 5.55,            // k3: clay alarm bell pops in on the tile's upper-right corner and rings
-  ring: [5.7, 6.9],      // bell swing: a few quick cycles, then a gentle wobble that settles
-  startle: [5.75, 6.15], // robot: small startled hop when the bell starts ringing
-  warn: 5.6,             // k3: warning card on the right
-  toEnd: [6.3, 7.6],     // camera: ease back a little and lower to the 04 end framing
-  look: [.2, 1.2], nod1: [3.8, 4.4], point: [5.5, 6.9], nod2: [6.1, 6.7], back: [6.9, 7.7], hop: 7.4,
+const B3 = { // review 2: instalment readout at 0.3 s (calendar days colour by 0.8 s), warning at 3.6 s
+  pull: [.6, 2.4],       // unused (fixed camera)
+  cards: [.3, .3, .3],
+  cardsOut: [3.0, 3.3],
+  tile: [3.3, 4.0],
+  bell: 3.55,
+  ring: [3.7, 4.9],
+  startle: [3.75, 4.15],
+  warn: 3.6,
+  toEnd: [6.3, 7.6],
+  look: [.1, .6], nod1: [1.0, 1.6], point: [3.5, 4.9], nod2: [4.1, 4.7], back: [4.9, 5.7], hop: 5.4,
 };
 const C4 = {
   start: { p: [2.6, 3.4, 2.0], t: [.15, 1.8, -2.3] },  // close on the calendar, slightly high, from the right
@@ -148,24 +142,22 @@ const C4 = {
   end: { p: [3.8, 4.4, 6.3], t: [1.2, 1.7, -1.9] },    // high three-quarter, eased back slightly
 };
 // Scenario 05 beats, in seconds (whole scenario is 16 s; hold from 11.4 s to 16 s).
-const B4 = {
-  title: .4,               // board title 「銷售漏斗」
-  grow: .6,                // funnel bar i grows from grow + i * .25 (1 s each), left to right
-  morph: [3.2, 3.9],       // bars morph into stacks of deal cards (one per deal)
-  stackNums: 4.2,          // big 「N 筆」 above each stack
-  colour: 4.8,             // cards coloured by priority (高 amber / 中 blue / 低 lavender)
-  legend: 5.3,             // legend 高 / 中 / 低
-  btns: 6.4,               // two buttons at the bottom of the board: 「產生週報」「產生月報」
-  cur1: [6.4, 6.5, 6.95, 7.3, 7.6], click1: 7.0, // cursor in, move, arrive, fade out; click on 「產生月報」
-  toSlide: [7.2, 7.7],     // stacks + buttons fade out
-  slideIn: [7.4, 7.9],     // slide 「APAC Pipeline Review・12 月」 with four columns appears
-  fly: 7.9, flyStep: .07, flyDur: .75, // 23 coloured cards fly into the column of their colour
-  mint: 8.6,               // one mint card enters Closed Won
-  lostGrey: 9.6, lostX: 9.7, lostDrop: [10.0, 10.5],
-  scroll: [10.7, 11.7],    // slide content scrolls up, revealing 「下載簡報」 at the bottom of the board
-  cur2: [11.7, 11.8, 12.0], click2: 12.0,
-  done: 12.45,             // right wall: white card, presentation icon + drawn check + 「下載完成」 (holds to 17 s)
-  look: [.4, 1.2], nod1: [3.0, 3.6], point: [7.8, 10.2], nod2: [10.6, 11.1], back: [12.0, 12.8], hop: 12.6,
+const B4 = { // review 2 (17 s): bars grow together 0.1–0.9 s; colour groups by ~3.9 s; download done 9.95 s, held to 17 s
+  title: .1,
+  grow: .1, growStep: 0, growDur: .8, // all six funnel bars grow at the same time
+  morph: [2.0, 2.7],
+  colour: 2.8,             // cards coloured by priority (amber / blue / lavender) — colour is the only priority cue on the board
+  btns: 3.9,
+  cur1: [3.9, 4.0, 4.45, 4.8, 5.1], click1: 4.5,
+  toSlide: [4.7, 5.2],
+  slideIn: [4.9, 5.4],
+  fly: 5.4, flyStep: .07, flyDur: .75,
+  mint: 6.1,
+  lostGrey: 7.1, lostX: 7.2, lostDrop: [7.5, 8.0],
+  scroll: [8.2, 9.2],
+  cur2: [9.2, 9.3, 9.5], click2: 9.5,
+  done: 9.95,
+  look: [.1, .6], nod1: [1.0, 1.6], point: [5.3, 7.7], nod2: [8.1, 8.6], back: [9.5, 10.3], hop: 10.1,
 };
 const smoother = (x) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * x * (x * (x * 6 - 15) + 10));
 const swin = (t, [a, b]) => smoother((t - a) / (b - a)); // seconds the camera takes to glide to a new shot
@@ -297,10 +289,10 @@ function drawBoard(ctx, scenario, t, L) {
       let n = 0;
       rows.forEach((cy, r) => cols.forEach((cx, c) => {
         const i = n++;
-        const k = win(t, B2.fly[0] + i * .17, B2.fly[0] + 1.1 + i * .17);
+        const k = win(t, B2.fly[0] + i * B2.flyStep, B2.fly[1] + i * B2.flyStep);
         if (k <= 0) return;
         const x = mix(1780, cx, k), y = mix(cy + (r ? 160 : -160), cy, k);
-        const g = hot.has(i) ? win(t, B2.glow[0] + (i % 3) * .18, B2.glow[0] + .45 + (i % 3) * .18) : 0;
+        const g = hot.has(i) ? win(t, B2.glow[0] + (i % 3) * B2.glowStep, B2.glow[1] + (i % 3) * B2.glowStep) : 0;
         ctx.save(); ctx.globalAlpha = Math.min(1, k * 2) * (1 - done);
         if (g > 0) { ctx.shadowColor = 'rgba(227,165,96,.95)'; ctx.shadowBlur = 46 * g; }
         envelope(ctx, x, y, ew, eh, 1, lerpColor(C.blue, C.amber, g));
@@ -382,7 +374,7 @@ function drawBoard(ctx, scenario, t, L) {
       const barsA = 1 - win(t, B4.morph[0], B4.morph[0] + .35);
       if (barsA > 0) { ctx.save(); ctx.globalAlpha *= barsA; ctx.fillStyle = '#4b5767'; ctx.fillRect(bx0 - 30, base, n6 * bw + (n6 - 1) * bgap + 60, 6); ctx.restore(); }
       for (let i = 0; i < n6; i++) {
-        const g = win(t, B4.grow + i * .25, B4.grow + i * .25 + 1);
+        const g = win(t, B4.grow + i * B4.growStep, B4.grow + i * B4.growStep + B4.growDur);
         const x = bx0 + i * (bw + bgap), cx = x + bw / 2, full = amounts[i] * unit, h = full * g;
         if (h > 1 && barsA > 0) { ctx.save(); ctx.globalAlpha *= barsA; ctx.fillStyle = C.blue; rr(ctx, x, base - h, bw, h, 18); ctx.fill(); ctx.restore(); }
         const na = Math.min(1, Math.max(0, (g - .6) * 2.5)) * (1 - win(t, B4.morph[0], B4.morph[0] + .3));
@@ -404,42 +396,6 @@ function drawBoard(ctx, scenario, t, L) {
             const tint = lerpColor(C.blue, PC[prio[i]], col);
             drawDeal(px, py, pw, ph, fill, tint, Math.min(1, m * 3));
           }
-          const da = win(t, B4.colour + i * .12, B4.colour + i * .12 + .45);
-          if (da > 0) {
-            // priority dots in the stage column header area: high 3, mid 2, low 1 (drawn circles, column colour)
-            const n = 3 - prio[i], dr = 17, dg = 14;
-            const tot = n * 2 * dr + (n - 1) * dg;
-            ctx.save(); ctx.globalAlpha *= da; ctx.fillStyle = PC[prio[i]];
-            for (let d = 0; d < n; d++) { ctx.beginPath(); ctx.arc(cx - tot / 2 + dr + d * (2 * dr + dg), 160, dr, 0, Math.PI * 2); ctx.fill(); }
-            ctx.restore();
-          }
-          const ca = win(t, B4.stackNums + i * .08, B4.stackNums + i * .08 + .35);
-          if (ca > 0) {
-            const topY = stackBottom - counts[i] * cp;
-            const sc = .7 + .3 * ca;
-            ctx.save(); ctx.globalAlpha *= ca; ctx.translate(cx, topY - 34); ctx.scale(sc, sc);
-            text(ctx, counts[i] + (L.dealsUnit === '筆' ? ' 筆' : ''), 0, 0, 84, '#f2f5f8', { weight: 700, align: 'center' });
-            ctx.restore();
-          }
-        }
-        const la = win(t, B4.legend, B4.legend + .4);
-        if (la > 0) {
-          // dot legend: ●●● 高  ●● 中  ● 低
-          const labels = L.prioLegend, size = 58, dr = 13, dg = 9;
-          ctx.save(); ctx.font = '700 ' + size + 'px ' + FONT;
-          const dotsW = (k) => { const n = 3 - k; return n * 2 * dr + (n - 1) * dg; };
-          const items = labels.map((lb, k) => ({ lb, k, w: dotsW(k) + 16 + ctx.measureText(lb).width }));
-          const gapL = 56, total = items.reduce((acc, it) => acc + it.w, 0) + gapL * 2;
-          let lx = BW - 70 - total; const ly = 92;
-          ctx.globalAlpha *= la;
-          items.forEach((it) => {
-            const n = 3 - it.k;
-            ctx.fillStyle = '#f2f5f8';
-            for (let d = 0; d < n; d++) { ctx.beginPath(); ctx.arc(lx + dr + d * (2 * dr + dg), ly - 20, dr, 0, Math.PI * 2); ctx.fill(); }
-            text(ctx, it.lb, lx + dotsW(it.k) + 16, ly, size, '#f2f5f8', { weight: 700 });
-            lx += it.w + gapL;
-          });
-          ctx.restore();
         }
       }
       const ba = win(t, B4.btns, B4.btns + .35);
@@ -457,7 +413,7 @@ function drawBoard(ctx, scenario, t, L) {
           else if (!primary) { ctx.fillStyle = '#3a4655'; ctx.fill(); ctx.shadowBlur = 0; ctx.shadowOffsetY = 0; ctx.lineWidth = 6; ctx.strokeStyle = '#d4dce6'; ctx.stroke(); }
           ctx.restore();
           ctx.save(); ctx.globalAlpha *= ba;
-          text(ctx, label, x + w / 2, by + dy + 66, 56, '#f2f5f8', { weight: 700, align: 'center' });
+          text(ctx, label, x + w / 2, by + dy + 72, 64, '#f2f5f8', { weight: 700, align: 'center' }); // review 2: 56 → 64
           ctx.restore();
         };
         btn(x1, w1, L.genWeekly, false);
@@ -475,6 +431,8 @@ function drawBoard(ctx, scenario, t, L) {
     const scr = swin(t, B4.scroll), SD = 320; // content scrolls up by SD
     const clipTop = 160;
     const dotN = [3, 2, 1];
+    const PRIO_LABEL_SIZE = 44, PRIO_LABEL_BASE = 98; // moved up with the dots (2026-12-15: closer to the colour bar)
+    const PRIO_DOT_Y = 136;
     if (slideIn > 0) {
       ctx.save(); ctx.globalAlpha = slideIn;
       ctx.beginPath(); ctx.rect(0, clipTop, BW, mix(BH, 734, scr) - clipTop); ctx.clip();
@@ -489,7 +447,9 @@ function drawBoard(ctx, scenario, t, L) {
           const n = 3 - i, dr = 17, dg = 14;
           const tot = n * 2 * dr + (n - 1) * dg;
           ctx.fillStyle = col;
-          for (let d = 0; d < n; d++) { ctx.beginPath(); ctx.arc(x + cw / 2 - tot / 2 + dr + d * (2 * dr + dg), ty + 176, dr, 0, Math.PI * 2); ctx.fill(); }
+          for (let d = 0; d < n; d++) { ctx.beginPath(); ctx.arc(x + cw / 2 - tot / 2 + dr + d * (2 * dr + dg), ty + PRIO_DOT_Y, dr, 0, Math.PI * 2); ctx.fill(); }
+          // small "Priority" label centred above the dots (2026-12-15 user request)
+          text(ctx, 'Priority', x + cw / 2, ty + PRIO_LABEL_BASE, PRIO_LABEL_SIZE, '#e2e7ed', { weight: 500, align: 'center' });
         }
       });
       ctx.restore();
@@ -596,7 +556,8 @@ function drawBoard(ctx, scenario, t, L) {
   }
 }
 // Board screen mapping: canvas (BW×BH) → world. Board group at [0.15, 0, -2.3], screen plane 2.76 wide at local [0, 1.88, .064].
-const boardWorld = (cx, cy, z = -2.3 + .064) => [.15 + (cx / BW - .5) * 2.76, 1.88 - (cy / BH - .5) * 2.76 * BH / BW, z];
+const BOARD_S = 1.38; // 2026-12-16 cabinets: board enlarged again (was 1.1). Earlier: review 2: board 10% larger (scaled from its feet), so it reads as the focus and board text stays ≥ 12 px at 1440
+const boardWorld = (cx, cy, z = -2.3 + .064 * BOARD_S) => [.15 + BOARD_S * (cx / BW - .5) * 2.76, BOARD_S * (1.88 - (cy / BH - .5) * 2.76 * BH / BW), z];
 const CELL18 = (() => { const i = 19; return [110 + (i % 7) * 200 + 93, 215 + Math.floor(i / 7) * 132 + 59]; })();
 const bellRing = (t) => { // radians of side-to-side swing
   const [a, b] = B3.ring;
@@ -666,7 +627,7 @@ function Board({ L }) {
     if (key === last.current) return;
     last.current = key; drawBoard(ctx, clock.scenario, clock.t, L); texture.needsUpdate = true;
   });
-  return <group position={[0.15, 0, -2.3]}>
+  return <group position={[0.15, 0, -2.3]} scale={BOARD_S}>
     {[-1.3, 1.3].map((x) => <group key={x}>
       <mesh position={[x, .62, 0]} castShadow><cylinderGeometry args={[.045, .05, 1.24, 20]} /><meshStandardMaterial color={C.leg} roughness={.5} metalness={.25} /></mesh>
       <RoundedBox position={[x, .04, .08]} args={[.16, .07, .55]} radius={.03} castShadow><meshStandardMaterial color={C.leg} roughness={.5} /></RoundedBox>
@@ -736,13 +697,6 @@ function Box({ at, size, color, radius = .04, ...props }) {
     <meshStandardMaterial color={color} roughness={.85} metalness={0} />
   </RoundedBox>;
 }
-function Chair({ at, facing }) {
-  return <group position={at} rotation={[0, facing, 0]}>
-    <Box at={[0, .46, 0]} size={[.46, .08, .44]} color={C.chair} radius={.04} />
-    <Box at={[0, .76, -.2]} size={[.46, .52, .07]} color={C.chair} radius={.035} />
-    {[[-.18, -.17], [.18, -.17], [-.18, .17], [.18, .17]].map(([x, z]) => <mesh key={`${x}${z}`} position={[x, .22, z]} castShadow><cylinderGeometry args={[.022, .022, .44, 10]} /><meshStandardMaterial color={C.leg} roughness={.5} /></mesh>)}
-  </group>;
-}
 function WallClock() {
   const clock = useClock();
   const minute = useRef(), hour = useRef(); // hands are fixed: the clock is set dressing and does not move
@@ -763,9 +717,10 @@ function Window() {
     <Box at={[.05, 0, 0]} size={[.03, .045, .98]} color="#fafbfc" radius={.01} />
   </group>;
 }
+const PLANT_Z = 1.0; // review 2: was 1.75; moved back with the shorter floor, still the left-front corner pot
 function Plant() {
   const leaves = [[0, .2, 0], [.9, .25, .2], [1.8, .22, -.15], [2.7, .3, .1], [3.6, .2, .25], [4.5, .26, -.1], [5.4, .23, .05]];
-  return <group position={[-2.55, 0, 1.75]}>
+  return <group position={[-2.55, 0, PLANT_Z]}>
     <mesh position={[0, .2, 0]} castShadow><cylinderGeometry args={[.2, .16, .4, 32]} /><meshStandardMaterial color="#f6f7f8" roughness={.6} /></mesh>
     <mesh position={[0, .37, 0]}><cylinderGeometry args={[.18, .18, .02, 32]} /><meshStandardMaterial color="#9a8a79" roughness={1} /></mesh>
     {leaves.map(([a, tilt, dz], i) => <group key={i} position={[0, .42, 0]} rotation={[0, a, 0]}>
@@ -862,7 +817,7 @@ function Robot() {
       body.current.position.y += Math.sin(Math.min(1, Math.max(0, (t - B1.hop) / .5)) * Math.PI) * .045;
     } else {
       // A small wave toward the board when each scenario's result lands.
-      const cue = [2.0, 2.6, 2.2, 2.4, 2.9][s];
+      const cue = [1.0, 1.2, 3.8, 3.6, 10.0][s];
       const w = win(t, cue, cue + .3) * (1 - win(t, cue + 1.4, cue + 1.8));
       arm.current.rotation.z = mix(.18, 2.2 + Math.sin(g * 9) * .25, w);
       arm.current.rotation.x = mix(-.5, 0, w);
@@ -903,17 +858,31 @@ function Robot() {
   </group>;
 }
 
+const ROOM_FRONT = 1.7; // floor front edge (z)
+const RUG = { z: .05, d: 1.9 };
+// Filing cabinets (資料櫃), 2026-12-16: one on each side of the whiteboard, standing on the floor against the back wall.
+// Matte clay, existing palette only: cool grey body (board-leg grey), lighter drawer fronts, dusty-blue handles. Static props.
+const CAB = { w: .62, h: 1.12, d: .52, z: -2.21, left: -2.52, leftZ: -0.6, lw: .52, right: 2.3 };
+function FilingCabinet({ x, z = CAB.z, w = CAB.w, ry = 0 }) {
+  const drawers = 3, dh = (CAB.h - .1) / drawers;
+  return <group position={[x, 0, z]} rotation={[0, ry, 0]}>
+    <RoundedBox position={[0, CAB.h / 2 + .002, 0]} args={[w, CAB.h, CAB.d]} radius={.035} smoothness={3} castShadow receiveShadow><meshStandardMaterial color={C.leg} roughness={.85} /></RoundedBox>
+    {Array.from({ length: drawers }, (_, i) => <group key={i} position={[0, .05 + dh * (i + .5), CAB.d / 2]}>
+      <RoundedBox position={[0, 0, .012]} args={[w - .1, dh - .05, .03]} radius={.012} smoothness={3} castShadow><meshStandardMaterial color="#c9cfd8" roughness={.85} /></RoundedBox>
+      <RoundedBox position={[0, dh * .18, .034]} args={[.2, .035, .025]} radius={.012} smoothness={3}><meshStandardMaterial color={C.blue} roughness={.8} /></RoundedBox>
+    </group>)}
+  </group>;
+}
+
 function Room() {
   return <group>
-    <Box at={[0, -.1, 0]} size={[6.4, .2, 5.4]} color={C.floor} radius={.06} />
-    <Box at={[-3.1, 1.55, -.05]} size={[.2, 3.3, 5.3]} color={C.wall} radius={.05} />
+    {/* review 2: meeting table + 4 chairs removed; the floor and left wall end at ROOM_FRONT (was 2.7) so the room reads at the HR room's size. */}
+    <Box at={[0, -.1, (ROOM_FRONT - 2.7) / 2]} size={[6.4, .2, ROOM_FRONT + 2.7]} color={C.floor} radius={.06} />
+    <Box at={[-3.1, 1.55, (ROOM_FRONT - 2.8) / 2]} size={[.2, 3.3, ROOM_FRONT + 2.6]} color={C.wall} radius={.05} />
     <Box at={[.05, 1.55, -2.62]} size={[6.5, 3.3, .2]} color={C.wall} radius={.05} />
-    <Box at={[.4, .012, .75]} size={[3.5, .025, 2.5]} color={C.rug} radius={.012} />
-    <Box at={[.4, .79, .75]} size={[2.3, .1, 1.1]} color={C.table} radius={.05} />
-    {[[-.6, .35], [1.4, .35], [-.6, 1.15], [1.4, 1.15]].map(([x, z]) => <mesh key={`${x}${z}`} position={[x, .38, z]} castShadow><cylinderGeometry args={[.04, .04, .76, 14]} /><meshStandardMaterial color={C.leg} roughness={.5} /></mesh>)}
-    <Chair at={[-.15, 0, -.05]} facing={0} /><Chair at={[.95, 0, -.05]} facing={0} />
-    <Chair at={[-.15, 0, 1.6]} facing={Math.PI} /><Chair at={[.95, 0, 1.6]} facing={Math.PI} />
-    <WallClock /><Window /><Plant /><HrFloorPlant /><Robot />
+    <Box at={[.3, .012, RUG.z]} size={[3.3, .025, RUG.d]} color={C.rug} radius={.012} />
+    {/* 2026-12-16: left filing cabinet removed (user markup); right cabinet kept */}<FilingCabinet x={CAB.right} />
+    <WallClock /><Window />{/* 2026-12-16 t355u: left floor plant removed (user markup) */}<HrFloorPlant /><Robot />
   </group>;
 }
 
@@ -985,40 +954,6 @@ function FlyingEnvelope() {
       <Badge at={[.3, .2, .06]} color={C.mint} size={.12} start={(c) => (c.scenario === 2 ? pop(c.t, 5.3) : 0)} />
     </group>
   </>;
-}
-
-// 03 dialog geometry: card size and the 「全部套用」 button centre, in card-local units.
-const DLG = { w: 1.62, h: 1.62 * 560 / 900, at: [RIGHT[0] + .02, RIGHT[1] - .02, RIGHT[2] + .26] };
-const APPLY_BTN = [(450 / 900 - .5) * DLG.w, (.5 - 355 / 560) * DLG.h];
-function Cursor() {
-  // Billboarded exactly like the dialog card (same camera quaternion), and placed at a card-local offset,
-  // so the tip lands on the 「全部套用」 button from every camera angle (fixes the old cursor offset).
-  const clock = useClock();
-  const { camera } = useThree();
-  const ref = useRef(), ripple = useRef();
-  const off = useMemo(() => new THREE.Vector3(), []);
-  const shape = useMemo(() => { const s = new THREE.Shape(); s.moveTo(0, 0); s.lineTo(0, -.2); s.lineTo(.05, -.15); s.lineTo(.09, -.24); s.lineTo(.12, -.225); s.lineTo(.08, -.14); s.lineTo(.145, -.14); s.closePath(); return s; }, []);
-  useFrame(() => {
-    const { t, scenario } = clock;
-    const on = scenario === 2 && t > B2.cursor[0] && t < B2.dialogOut[1];
-    ref.current.visible = on; if (!on) return;
-    const k = win(t, B2.cursor[1], B2.cursor[2]);
-    const lx = mix(APPLY_BTN[0] + .34, APPLY_BTN[0] + .035, k), ly = mix(APPLY_BTN[1] - .42, APPLY_BTN[1] - .03, k);
-    off.set(lx, ly, .05).applyQuaternion(camera.quaternion);
-    ref.current.position.set(DLG.at[0] + off.x, DLG.at[1] + off.y, DLG.at[2] + off.z);
-    ref.current.quaternion.copy(camera.quaternion);
-    const fade = 1 - win(t, B2.dialogOut[0], B2.dialogOut[1]);
-    const click = t > B2.click && t < B2.click + .25 ? .82 : 1;
-    ref.current.scale.setScalar(click * Math.max(.001, Math.min(1, win(t, B2.cursor[0], B2.cursor[0] + .3))) * (fade > .5 ? 1 : Math.max(.001, fade * 2)));
-    ref.current.children.forEach((m) => { if (m.material && m !== ripple.current) { m.material.transparent = true; m.material.opacity = fade; } });
-    const r = win(t, B2.click, B2.click + .55); ripple.current.visible = t > B2.click && t < B2.click + .6;
-    ripple.current.scale.setScalar(.4 + r * 1.4); ripple.current.material.opacity = .8 * (1 - r);
-  });
-  return <group ref={ref} renderOrder={20}>
-    <mesh renderOrder={21}><extrudeGeometry args={[shape, { depth: .015, bevelEnabled: false }]} /><meshBasicMaterial color={C.ink} depthTest={false} /></mesh>
-    <mesh renderOrder={20} position={[0, 0, -.004]} scale={1.18}><shapeGeometry args={[shape]} /><meshBasicMaterial color="#ffffff" depthTest={false} /></mesh>
-    <mesh ref={ripple} renderOrder={20} position={[0, 0, -.01]}><ringGeometry args={[.06, .085, 40]} /><meshBasicMaterial color={C.mint} transparent depthTest={false} toneMapped={false} /></mesh>
-  </group>;
 }
 
 function Doc({ at, kind, scenario, appear, lightUp }) {
@@ -1115,113 +1050,103 @@ function ReportCursor() {
   </group>;
 }
 
-function ScenarioProps({ L }) {
-  const KT = { blue: C.blue, amber: C.amber, lavender: C.lavender, mint: C.mint };
-  const kpiCards = L.kpiCards.map(([label, value, tone]) => useCard(900, 300, (g, w) => {
-    g.fillStyle = KT[tone]; rr(g, 64, 96, 92, 92, 22); g.fill();
-    text(g, label, 196, 172, 78, C.ink, { weight: 500 });
-    text(g, String(value), w - 70, 184, 120, C.ink, { weight: 700, align: 'right' });
-  }, [L]));
-  const legend = useCard(640, 440, (g, w) => {
-    const sw = [C.blue, C.amber, C.lavender, C.mint];
-    const size = L === TEXT.en ? 42 : 52;
-    L.legend.forEach(([label, value], i) => {
-      const y = 98 + i * 90;
-      g.fillStyle = sw[i]; rr(g, 58, y - 42, 48, 48, 12); g.fill();
-      text(g, label, 128, y, size, C.ink, { weight: 500 });
-      text(g, String(value), w - 62, y, 56, C.ink, { weight: 700, align: 'right' });
-    });
-  }, [L]);
-  // 02 right card: amber pill 「需要跟進」 (dark text, card's own white plate only), company, 90%, and 「待用印・成交機率」.
-  const best = useCard(700, 840, (g, w) => {
-    g.font = `700 70px ${FONT}`; const pw = Math.max(340, g.measureText(L.followUp).width + 100);
-    g.fillStyle = C.amber; rr(g, w / 2 - pw / 2, 80, pw, 116, 58); g.fill();
-    text(g, L.followUp, w / 2, 162, 70, C.ink, { weight: 700, align: 'center' });
-    fit(g, L.deals[0], w, 600, 80, C.ink, 700);
-    text(g, '90%', w / 2, 590, 210, C.amber, { weight: 700, align: 'center' });
-    g.font = `500 72px ${FONT}`;
-    if (g.measureText(L.cardStage).width <= w - 60) text(g, L.cardStage, w / 2, 740, 72, '#56657a', { weight: 500, align: 'center' });
-    else { // English is too long for one line: stage / win probability on two lines
-      const [a1, a2] = L.cardStage.split(' · ');
-      text(g, a1, w / 2, 712, 72, '#56657a', { weight: 500, align: 'center' });
-      text(g, a2, w / 2, 786, 72, '#56657a', { weight: 500, align: 'center' });
-    }
-  }, [L]);
-  // 03 k2 dialog: only the essential summary 「可更新 3 筆」 + a single 「全部套用」 button.
-  const dialog = useCard(900, 560, (g, w) => {
-    g.font = '700 84px ' + FONT;
-    const t1 = L.updTitle, t2 = L.updCount, gap = 28;
-    const w1 = g.measureText(t1).width, w2 = g.measureText(t2).width;
-    const x0 = (w - (w1 + gap + w2)) / 2;
-    text(g, t1, x0, 170, 84, C.ink, { weight: 700 });
-    text(g, t2, x0 + w1 + gap, 170, 84, '#8a5a1c', { weight: 700 });
-    g.fillStyle = C.mint; rr(g, 200, 280, 500, 150, 36); g.fill();
-    text(g, L.applyAll, w / 2, 378, 70, C.ink, { weight: 700, align: 'center' });
-  }, [L]);
-  // 03 k3 card: mint check, 更新套用完成, 3 筆商機已更新.
-  const applied = useCard(900, 560, (g, w) => {
-    g.fillStyle = C.mint; g.beginPath(); g.arc(w / 2, 170, 92, 0, Math.PI * 2); g.fill();
-    check(g, w / 2, 172, 92, '#ffffff', 18);
-    text(g, L.applied, w / 2, 380, 84, C.ink, { weight: 700, align: 'center' });
-    text(g, L.appliedSub, w / 2, 478, 78, '#56657a', { align: 'center' });
-  }, [L]);
-  // 04 k2: three flat instalment cards — coloured pill + date, company + instalment. No connector lines, no colour bar.
-  const TONE = { mint: ['#dff1e7', '#2f6b4f'], blue: ['#e1e9f4', '#3d5a80'], amber: ['#fbeeda', '#8a5a1c'] };
-  const instCards = L.inst.map((c) => useCard(900, 400, (g, w) => {
-    const [bg, fg] = TONE[c.tone];
-    g.font = '700 58px ' + FONT; const pw = g.measureText(c.pill).width + 80;
-    g.fillStyle = bg; rr(g, 64, 58, pw, 96, 48); g.fill();
-    text(g, c.pill, 64 + pw / 2, 124, 62, fg, { weight: 700, align: 'center' });
-    text(g, c.date, 64 + pw + 40, 126, 66, '#56657a', { weight: 500 });
-    text(g, c.line, 64, 300, 80, C.ink, { weight: 700 });
-  }, [L]));
-  // 04 k3: warning card — coral pill with a warning icon, company, date line. No button.
-  const warnCard = useCard(900, 520, (g, w) => {
-    g.font = '700 54px ' + FONT; const pw = g.measureText(L.warnPill).width + 80 + 64;
-    g.fillStyle = CORAL_BG; rr(g, 64, 56, pw, 92, 46); g.fill();
-    const ix = 64 + 50, iy = 102;
-    // small bell icon merged into the pill, before the text
-    g.fillStyle = CORAL_INK;
-    g.beginPath(); g.moveTo(ix - 20, iy + 8); g.bezierCurveTo(ix - 20, iy - 22, ix - 12, iy - 28, ix, iy - 28); g.bezierCurveTo(ix + 12, iy - 28, ix + 20, iy - 22, ix + 20, iy + 8);
-    g.lineTo(ix + 28, iy + 15); g.lineTo(ix - 28, iy + 15); g.closePath(); g.fill();
-    g.beginPath(); g.arc(ix, iy - 28, 6, 0, Math.PI * 2); g.fill();
-    g.beginPath(); g.arc(ix, iy + 24, 8, 0, Math.PI); g.fill();
-    text(g, L.warnPill, 64 + 92, 120, 54, CORAL_INK, { weight: 700 });
-    text(g, L.warnCo, 64, 310, 86, C.ink, { weight: 700 });
-    text(g, L.warnLine, 64, 420, 60, '#56657a', { weight: 500 });
-  }, [L]);
-  const paid = useCard(1000, 180, (g, w, h) => fit(g, L.paid, w, h, 60, C.ink), [L]);
-  const issued = useCard(1000, 180, (g, w, h) => fit(g, L.issued, w, h, 60, C.ink), [L]);
-  // 05: the right wall stays empty until the 「下載簡報」 click; then a white card shows the presentation icon, a drawn check and 「下載完成」.
-  const doneCard = useCard(900, 520, (g, w) => {
-    // presentation file icon: slide with mini bars, on a small stand line
-    const sx = 250, sy = 120;
-    g.fillStyle = '#e1e9f4'; rr(g, sx, sy, 300, 190, 18); g.fill();
-    g.strokeStyle = C.blue; g.lineWidth = 10; rr(g, sx, sy, 300, 190, 18); g.stroke();
-    g.fillStyle = C.blue; rr(g, sx + 50, sy + 110, 44, 54, 8); g.fill();
-    g.fillStyle = C.amber; rr(g, sx + 128, sy + 70, 44, 94, 8); g.fill();
-    g.fillStyle = C.lavender; rr(g, sx + 206, sy + 36, 44, 128, 8); g.fill();
-    g.strokeStyle = '#8d9bb0'; g.lineWidth = 10; g.lineCap = 'round';
-    g.beginPath(); g.moveTo(sx + 110, sy + 222); g.lineTo(sx + 190, sy + 222); g.stroke();
-    // mint check badge overlapping the slide corner
-    g.fillStyle = '#ffffff'; g.beginPath(); g.arc(sx + 300, sy + 180, 66, 0, Math.PI * 2); g.fill();
-    g.fillStyle = C.mint; g.beginPath(); g.arc(sx + 300, sy + 180, 54, 0, Math.PI * 2); g.fill();
-    check(g, sx + 300, sy + 182, 64, '#ffffff', 13);
-    text(g, L.dlDone, w / 2, 440, 80, C.ink, { weight: 700, align: 'center' });
-  }, [L]);
-  const z = RIGHT[2] + .24, face = [0, -.24, 0];
+function ScenarioProps() {
+  // review 2: all result cards and the 03 dialog left the room. They are DOM cards in the HR readout style (SalesReadout, bottom right);
+  // the 03 cursor is a DOM cursor on that card. The 05 cursor still clicks the board buttons in the room.
   return <>
-    {kpiCards.map((tex, i) => <Card key={'kpi' + i} texture={tex} at={[RIGHT[0] + .08, 2.42 - i * .6, z]} size={[1.5, 1.5 * 300 / 900]} show={only(0, popIn(B0.cards[i]))} />)}
-    <Card texture={best} at={[RIGHT[0], RIGHT[1], z]} size={[1.15, 1.15 * 840 / 700]} show={only(1, popIn(B1.card))} />
-    <Card texture={dialog} at={DLG.at} size={[DLG.w, DLG.h]} show={only(2, (t) => [win(t, B2.dialog, B2.dialog + .25) * (1 - win(t, B2.dialogOut[0], B2.dialogOut[1])), pop(t, B2.dialog) * (t > B2.click && t < B2.click + .25 ? .985 : 1)])} />
-    <Card texture={applied} at={[RIGHT[0], RIGHT[1] - .02, z]} size={[1.7, 1.7 * 560 / 900]} show={only(2, popIn(B2.applied))} />
-    <Cursor />
     <FlyingEnvelope />
-    {instCards.map((tex, i) => <Card key={i} texture={tex} at={[RIGHT[0] + .08, 2.3 - i * .76, z]} size={[1.6, 1.6 * 400 / 900]} show={only(3, (t) => { const [o, sc] = popIn(B3.cards[i])(t); return [o * (1 - win(t, B3.cardsOut[0], B3.cardsOut[1])), sc]; })} />)}
-    <Card texture={warnCard} at={[RIGHT[0] + .08, RIGHT[1] - .02, z]} size={[1.62, 1.62 * 520 / 900]} show={only(3, popIn(B3.warn))} />
-    <Card texture={doneCard} at={[RIGHT[0] + .06, RIGHT[1] - .02, RIGHT[2] + .26]} size={[1.5, 1.5 * 520 / 900]} show={only(4, popIn(B4.done))} />
     <ReportCursor />
   </>;
+}
+
+// ---------- HR-style result readout (DOM overlay, same base style as the HR Pack's .case-readout) ----------
+const ICON = {
+  check: <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><circle cx="8" cy="8" r="8" fill="#8fcfae" /><path d="M4.4 8.3l2.3 2.3 4.9-5" fill="none" stroke="#fff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg>,
+  bell: <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path d="M8 2a4 4 0 0 0-4 4v3L2.6 11.2h10.8L12 9V6a4 4 0 0 0-4-4z" fill="currentColor" /><path d="M6.4 12.6a1.7 1.7 0 0 0 3.2 0z" fill="currentColor" /></svg>,
+};
+const TAG = { amber: 'is-amber', mint: 'is-mint', blue: 'is-blue', coral: 'is-coral' };
+function readoutAt(scenario, t) {
+  // which readout is showing at scenario time t, and how far it has faded in (0..1)
+  const fade = (a, b = 99) => win(t, a, a + .3) * (1 - win(t, b, b + .3));
+  if (scenario === 0) return [['kpi', fade(B0.cards[0])]];
+  if (scenario === 1) return [['follow', fade(B1.card)]];
+  if (scenario === 2) return [['dialog', fade(B2.dialog, B2.dialogOut[0])], ['applied', fade(B2.applied)]];
+  if (scenario === 3) return [['inst', fade(B3.cards[0], B3.cardsOut[0])], ['warn', fade(B3.warn)]];
+  if (scenario === 4) return [['done', fade(B4.done)]];
+  return [];
+}
+function ReadoutBody({ id, L, t }) {
+  const KT = { blue: C.blue, amber: C.amber, lavender: C.lavender, mint: C.mint };
+  // 2026-12-16 user markup: one KPI per row; t352u: colour swatch + label first, number on the right of the text
+  if (id === 'kpi') return <div className="sales-readout-kpis">
+    {L.kpiCards.map(([label, value, tone]) => <div key={label}>
+      <span><i style={{ background: KT[tone] }} />{label}</span>
+      <strong>{value}</strong>
+    </div>)}
+  </div>;
+  // 2026-12-16 t351u: two lines of plain explanatory text — no tag pill, no bold, no big number; 90% moves into line 2.
+  // 2026-12-16 t353u: big 90% back on the left (same design as before t351u); the two plain text lines stay on its right, inline 90% removed.
+  if (id === 'follow') return <>
+    <strong>90<small>%</small></strong>
+    <div className="sales-readout-text">
+      <p>{L.followUp}・{L.deals[0]}</p>
+      <p>{L.cardStage}</p>
+    </div>
+  </>;
+  if (id === 'dialog') {
+    // 03: essential summary 「可更新 3 筆」 + one 「全部套用」 button; the cursor glides onto the button and clicks it.
+    const k = win(t, B2.cursor[1], B2.cursor[2]), vis = win(t, B2.cursor[0], B2.cursor[1]);
+    const pressed = t >= B2.click && t < B2.click + .25;
+    return <div className="sales-dialog">
+      <b className="sales-line">{L.updTitle}<span className="sales-count">{L.updCount}</span></b>
+      <span className={'sales-apply' + (pressed ? ' is-pressed' : '')}>{L.applyAll}
+        <svg className="sales-cursor" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"
+          style={{ opacity: vis, transform: 'translate(' + ((1 - k) * 70).toFixed(1) + 'px,' + ((1 - k) * 46).toFixed(1) + 'px) scale(' + (pressed ? .86 : 1) + ')' }}>
+          <path d="M3 2l15 9.5-6.6 1.3 3.9 7.4-2.6 1.4-3.9-7.5L4 18.6z" fill="#303945" stroke="#fff" strokeWidth="1.6" strokeLinejoin="round" />
+        </svg>
+      </span>
+    </div>;
+  }
+  if (id === 'applied') return <>
+    <strong>3<small>{L.dealUnit}</small></strong>
+    <span><b className="sales-line">{ICON.check}{L.applied}</b><small>{L.appliedLine}</small></span>
+  </>;
+  if (id === 'inst') return <div className="sales-readout-rows">
+    {L.inst.map((c) => <div key={c.date}>
+      <strong>{c.date}</strong>
+      <span><em className={'sales-tag ' + TAG[c.tone]}>{c.pill}</em>{c.line}</span>
+    </div>)}
+  </div>;
+  if (id === 'warn') return <>
+    <strong>{L.tileDay === '18' ? '12/18' : L.tileDay}<small>{L.wonUnit}</small></strong>
+    <span><em className={'sales-tag ' + TAG.coral}>{ICON.bell}{L.warnPill}</em>{L.warnCo}<small>{L.warnSub}</small></span>
+  </>;
+  if (id === 'done') return <>
+    <strong>4<small>{L.catUnit}</small></strong>
+    <span><b className="sales-line">{ICON.check}{L.dlDone}</b><small>{L.slideTitle}</small></span>
+  </>;
+  return null;
+}
+function SalesReadout({ clock, L }) {
+  // Polls the shared clock (written by Rig each frame) and re-renders only when the visible readout changes.
+  const [shown, setShown] = useState([]);
+  const last = useRef('');
+  useEffect(() => {
+    let raf;
+    const tick = () => {
+      const list = readoutAt(clock.scenario, clock.t).filter(([, o]) => o > .01).map(([id, o]) => [id, Math.round(o * 20) / 20]);
+      const live = clock.scenario === 2 && clock.t > B2.cursor[0] - .1 && clock.t < B2.click + .4 ? Math.round(clock.t * 30) : 0; // 03 cursor frames
+      const key = clock.scenario + '|' + live + '|' + list.map((x) => x.join(':')).join(',');
+      if (key !== last.current) { last.current = key; setShown(list); }
+      raf = requestAnimationFrame(tick);
+    };
+    tick();
+    return () => cancelAnimationFrame(raf);
+  }, [clock]);
+  return <>{shown.map(([id, o]) => <div key={id} className={'case-readout sales-readout sales-readout--' + id}
+    style={{ opacity: o, transform: 'translateY(' + ((1 - o) * 8).toFixed(1) + 'px)' }}>
+    <ReadoutBody id={id} L={L} t={clock.t} />
+  </div>)}</>;
 }
 
 // ---------- clock + camera ----------
@@ -1259,27 +1184,19 @@ function Rig({ kind, reduced, onReadyChange }) {
     if (k < 1) {
       camera.position.set(...p.map((v, i) => mix(from.current.p.getComponent(i), v, k)));
       target.set(...shot.t.map((v, i) => mix(from.current.t.getComponent(i), v, k)));
-    } else if (scenario === 4) {
-      // 05 exception: two slow, small camera moves. 1) gentle push-in toward the board as it turns into the slide;
-      // 2) gentle pull-back/reframe around download-complete so the right-wall 「下載完成」 card is clearly in frame.
-      // Still otherwise; reduced motion shows the final framing, still.
-      const push = reduced ? 1 : swin(clock.t, CAM5.push), back = reduced ? 1 : swin(clock.t, CAM5.back);
-      const A = CAM5.pushed, B = CAM5.final;
-      const pp = FIXED.p.map((v, i) => mix(v, A.p[i], push)), pt = FIXED.t.map((v, i) => mix(v, A.t[i], push));
-      camera.position.set(...pp.map((v, i) => mix(v, B.p[i], back)));
-      target.set(...pt.map((v, i) => mix(v, B.t[i], back)));
+      // review 2: 05's two camera moves removed — the result readout is a DOM card now, so the camera stays fixed in all five.
     } else { camera.position.set(...p); target.set(...shot.t); }
     camera.lookAt(target);
     const mobile = size.width <= 650, aspect = size.width / size.height;
-    camera.zoom = mobile ? (aspect / 1.22) * Math.min(.9, Math.max(.55, (size.height - 420) / 430)) : .92 * Math.min(1, aspect / 1.6);
-    camera.setViewOffset(size.width, size.height, -size.width * (mobile ? 0 : .22), -size.height * (mobile ? .27 : 0), size.width, size.height);
+    // review 2: no table, room framed smaller (about the HR Pack room's size) and pushed right, clear of the copy column.
+    camera.zoom = mobile ? (aspect / 1.22) * Math.min(.9, Math.max(.55, (size.height - 420) / 430)) : FRAME.zoom * Math.min(1, aspect / 1.6);
+    camera.setViewOffset(size.width, size.height, -size.width * (mobile ? 0 : FRAME.x), -size.height * (mobile ? .27 : FRAME.y), size.width, size.height);
     camera.updateProjectionMatrix();
   }, -1);
   return null;
 }
 
-function World({ kind, reduced, lang, onReadyChange }) {
-  const clock = useMemo(() => ({ t: 0, scenario: -1, global: 0, fonts: 0, reduced }), []); // eslint-disable-line react-hooks/exhaustive-deps
+function World({ clock, kind, reduced, lang, onReadyChange }) {
   const L = TEXT[lang] || TEXT.zh;
   return <Clock.Provider value={clock}>
     <Rig kind={kind} reduced={reduced} onReadyChange={onReadyChange} />
@@ -1292,7 +1209,7 @@ function World({ kind, reduced, lang, onReadyChange }) {
     <Room />
     <Board L={L} />
     <AlarmBell />
-    <ScenarioProps L={L} />
+    <ScenarioProps />
     {/* Ground is the page colour exactly (unlit, no tone mapping) so the canvas has no seam; a transparent plane catches the room's soft shadow. */}
     <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -.21, 0]}>
       <planeGeometry args={[200, 200]} /><meshBasicMaterial color={C.bg} toneMapped={false} />
@@ -1304,7 +1221,11 @@ function World({ kind, reduced, lang, onReadyChange }) {
 }
 
 export default function SalesScene({ kind, reduced, lang = 'zh', onReadyChange }) {
-  return <Canvas shadows dpr={[1, 2]} camera={{ position: SHOTS[0].p, fov: 30 }} gl={{ antialias: true, preserveDrawingBuffer: false }}>
-    <World kind={kind} reduced={reduced} lang={lang} onReadyChange={onReadyChange} />
-  </Canvas>;
+  const clock = useMemo(() => ({ t: 0, scenario: -1, global: 0, fonts: 0, reduced }), []); // eslint-disable-line react-hooks/exhaustive-deps
+  return <>
+    <Canvas shadows dpr={[1, 2]} camera={{ position: SHOTS[0].p, fov: 30 }} gl={{ antialias: true, preserveDrawingBuffer: false }}>
+      <World clock={clock} kind={kind} reduced={reduced} lang={lang} onReadyChange={onReadyChange} />
+    </Canvas>
+    <SalesReadout clock={clock} L={TEXT[lang] || TEXT.zh} />
+  </>;
 }

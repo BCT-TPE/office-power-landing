@@ -1,5 +1,5 @@
 import React, { Component, lazy, Suspense, useEffect, useRef, useState } from 'react';
-import ScenarioClock from './scenario-time.jsx';
+import ScenarioClock, { useScenarioTime } from './scenario-time.jsx';
 import { caseStudyContent, packDurations } from '../hr-packs';
 import './use-case.css';
 
@@ -38,6 +38,17 @@ function CaseScene({ pack, kind, progress, entry, reduced, onReadyChange, fallba
   </div>;
 }
 
+// Thin line under the active list item: how far the current scenario has played before it advances.
+function CaseProgress({ duration }) {
+  const { time, reduced } = useScenarioTime();
+  // Right after a switch the clock still holds the previous item's time for one render; wait for its reset.
+  const fresh = useRef(false);
+  if (time < .3) fresh.current = true;
+  if (reduced || !duration) return null;
+  const k = fresh.current ? Math.max(0, Math.min(1, time / duration)) : 0;
+  return <span className="case-progress" aria-hidden="true" style={{ transform: 'scaleX(' + k + ')', transition: k < .02 ? 'none' : undefined }} />;
+}
+
 export default function CasePacks({ lang }) {
   const copy = caseStudyContent[lang];
   const { packs } = copy;
@@ -49,7 +60,6 @@ export default function CasePacks({ lang }) {
   const index = useRef(0), entry = useRef(0), playing = useRef(false), onScreen = useRef(false);
   const [active, setActive] = useState(0);
   const [reduced, setReduced] = useState(false);
-  const [auto, setAuto] = useState(true);
   const [replay, setReplay] = useState(0);
   const [ready, setReady] = useState(false);
   const readyRef = useRef(false);
@@ -87,17 +97,16 @@ export default function CasePacks({ lang }) {
     };
   }, [count]);
 
-  // Picking a scenario by hand stops the walkthrough advancing on its own.
-  const choose = (next) => { setAuto(false); setActive(next); setReplay((n) => n + 1); };
+  // Picking a scenario by hand plays it from the start; the walkthrough then keeps advancing from there.
+  const choose = (next) => { setActive(next); setReplay((n) => n + 1); };
   const switchPack = (id) => {
     if (id === live.id) return;
     setReady(false);
     setPackId(id);
     setActive(0);
-    setAuto(true);
     setReplay((n) => n + 1);
   };
-  const advance = () => { if (auto && !reduced) setActive((current) => (current + 1) % count); };
+  const advance = () => { if (!reduced) setActive((current) => (current + 1) % count); };
 
   const scenario = live.scenarios[active];
   const readout = isSales ? null : copy.readouts[active];
@@ -133,6 +142,7 @@ export default function CasePacks({ lang }) {
                     <p className="case-description">{blurb}</p>
                   </div>
                 </div>
+                {open && <CaseProgress duration={(packDurations[live.id] || [])[i]} />}
               </li>;
             })}
           </ol>
