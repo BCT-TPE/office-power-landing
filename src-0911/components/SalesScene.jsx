@@ -27,7 +27,7 @@ const TEXT = {
     stages: ['待用印', '合約審閱', '議價協商', '提案報價'], kpiCards: [['進行中商機數', 23, 'blue'], ['合約審閱中', 4, 'amber'], ['待用印', 2, 'lavender'], ['待開立發票', 3, 'mint']],
     copyEmail: '複製 Email', downloadPpt: '下載 PPT',
     suggest: '信件更新建議', dialogTitle: '更新建議', dialogBody: '科技公司 · 階段 → 合約審閱', skip: '略過', confirm: '確認', applied: '更新套用完成',
-    updTitle: '可更新', updCount: '3 筆', updRows: [['科技公司', '階段 → 合約審閱'], ['生醫公司', '會議更新'], ['物流公司', '新訂單交付更新']], applyAll: '全部套用', appliedSub: '3 筆商機已更新',
+    updTitle: '可更新', updCount: '3 筆', updRows: [['科技公司', '階段 → 合約審閱'], ['生醫公司', '會議更新'], ['物流公司', '新訂單交付更新']], applyAll: '全部套用', pickTitle: '選擇要套用的更新', selectAll: '全選', pickCount: (n) => '已選 ' + n + ' / 3', applySome: (n) => '套用 ' + n + ' 筆', appliedSub: '3 筆商機已更新',
     invoice: '發票期別追蹤', month: '12月', week: ['日', '一', '二', '三', '四', '五', '六'],
     inst: [
       { pill: '已開立', date: '12/08', line: '物流公司 第3期', day: 8, tone: 'mint' },
@@ -49,16 +49,16 @@ const TEXT = {
     stages: ['Awaiting seal', 'Contract review', 'Negotiation', 'Proposal'], kpiCards: [['Open opportunities', 23, 'blue'], ['Contract review', 4, 'amber'], ['Awaiting seal', 2, 'lavender'], ['Invoice to issue', 3, 'mint']],
     copyEmail: 'Copy email', downloadPpt: 'Download PPT',
     suggest: 'Suggested updates', dialogTitle: 'Suggested update', dialogBody: 'Tech company · Stage → Contract review', skip: 'Skip', confirm: 'Confirm', applied: 'Updates applied',
-    updTitle: 'Ready to update', updCount: '3', updRows: [['Tech company', 'Stage → Contract review'], ['Biotech company', 'Meeting update'], ['Logistics company', 'New order delivery update']], applyAll: 'Apply all', appliedSub: '3 deals updated',
+    updTitle: 'Ready to update', updCount: '3', updRows: [['Tech company', 'Stage → Contract review'], ['Biotech company', 'Meeting update'], ['Logistics company', 'New order delivery update']], applyAll: 'Apply all', pickTitle: 'Choose updates to apply', selectAll: 'Select all', pickCount: (n) => n + ' of 3 selected', applySome: (n) => 'Apply ' + n, appliedSub: '3 deals updated',
     invoice: 'Invoice tracking', month: 'December', week: ['S', 'M', 'T', 'W', 'T', 'F', 'S'],
     inst: [
       { pill: 'Issued', date: '12/08', line: 'Logistics company · Instalment 3', day: 8, tone: 'mint' },
       { pill: 'Requested', date: '12/16', line: 'Biotech company · Instalment 1', day: 16, tone: 'blue' },
       { pill: 'To issue', date: '12/22', line: 'Tech company · Instalment 2', day: 22, tone: 'amber' },
     ],
-    warnPill: 'Won, no schedule', warnCo: 'Manufacturing company', warnLine: 'Won 12/18, no schedule yet', tileDay: '18', tileCo: 'Manufacturing company',
+    warnPill: 'Won, no schedule', warnCo: 'Manufacturing company', warnLine: 'Won 12/18, no schedule yet', tileDay: '18', tileCo: ['Manufacturing', 'company'],
     paid: 'Tech company · Instalment 1 · Paid', issued: 'Logistics company · Instalment 1 · Issued',
-    processing: 'Preparing…', reports: 'Weekly · Monthly', funnelTitle: 'Sales funnel', prioLegend: ['High', 'Mid', 'Low'], funnelStages: ['Leads', 'Needs', 'Proposal', 'Negotiation', 'Contract', 'Sealing'], dealsUnit: 'deals', genWeekly: 'Generate weekly', genMonthly: 'Generate monthly', slideTitle: 'APAC Pipeline Review · December', downloadDeck: 'Download deck', dlDone: 'Download complete', checklist: ['Weekly summary', 'Monthly: 4 groups', 'Ready to export'],
+    processing: 'Preparing…', reports: 'Weekly · Monthly', funnelTitle: 'Sales funnel', prioLegend: ['High', 'Mid', 'Low'], funnelStages: ['Leads', 'Needs', 'Proposal', 'Negotiate', 'Contract', 'Sealing'], dealsUnit: 'deals', genWeekly: 'Generate weekly', genMonthly: 'Generate monthly', slideTitle: 'APAC Pipeline Review · December', downloadDeck: 'Download deck', dlDone: 'Download complete', checklist: ['Weekly summary', 'Monthly: 4 groups', 'Ready to export'],
     deals: ['Tech company', 'Biotech company', 'Logistics company'],
     appliedLine: 'Deals updated', warnSub: 'No instalment schedule yet', wonUnit: 'won', catUnit: '', dealUnit: '',
     legend: [['Open opportunities', 23], ['Contract review', 4], ['Awaiting seal', 2], ['Invoice to issue', 3]],
@@ -114,6 +114,7 @@ const B2 = { // review 2: all envelopes fly in together (0–0.9 s), dialog at 1
   dialogOut: [3.1, 3.4],
   done: [3.3, 3.9],
   applied: 3.8,
+  pick: [1.62, 2.0, 2.38], pickTick: .22, // 2026-12-17 03 dialog motion: row 1 is ticked from the start; rows 2 and 3 tick at pick[1] and pick[2]
   descend: [.3, 1.8], toDialog: [1.0, 1.6], toEnd: [4.6, 5.8],
   look: [.1, .6], nod1: [1.0, 1.6], point: [1.8, 3.1], nod2: [3.9, 4.5], hop: 5.0,
 };
@@ -326,8 +327,14 @@ function drawBoard(ctx, scenario, t, L) {
     if (tile > 0) {
       const [x, y] = cell(18);
       const k = pop(t, B3.tile[0], .7);
-      const w = mix(cw, 330, k), h = mix(ch, 290, k);
-      const cx = x + cw / 2, cy = y + ch / 2;
+      // review 3 item 2: a company name on two lines (EN) gets a wider, taller tile that grows left and down,
+      // so its top-right corner (and the bell on it) stays where the one-line (zh) tile has it.
+      const coLines = Array.isArray(L.tileCo) ? L.tileCo : [L.tileCo], coSize = coLines.length > 1 ? 64 : 76;
+      ctx.font = '700 ' + coSize + 'px ' + FONT;
+      const coW = Math.max(...coLines.map((s) => ctx.measureText(s).width));
+      const W = coLines.length > 1 ? Math.max(330, coW + 80) : 330, H = 290 + (coLines.length - 1) * 70;
+      const w = mix(cw, W, k), h = mix(ch, H, k), w0 = mix(cw, 330, k), h0 = mix(ch, 290, k);
+      const cx = x + cw / 2 + (w0 - w) / 2, cy = y + ch / 2 + (h - h0) / 2, top = cy - h / 2;
       ctx.save(); ctx.globalAlpha = Math.min(1, tile * 2);
       ctx.shadowColor = 'rgba(232,120,104,.85)'; ctx.shadowBlur = 60 * tile;
       rr(ctx, cx - w / 2, cy - h / 2, w, h, 34); ctx.fillStyle = '#fdf3f0'; ctx.fill();
@@ -336,8 +343,8 @@ function drawBoard(ctx, scenario, t, L) {
       ctx.restore();
       if (k > .35) {
         const a2 = Math.min(1, (k - .35) / .4);
-        text(ctx, L.tileDay, cx, cy + 8, 120, CORAL_INK, { weight: 700, align: 'center', alpha: a2 });
-        text(ctx, L.tileCo, cx, cy + 96, 76, C.ink, { weight: 700, align: 'center', alpha: a2 });
+        text(ctx, L.tileDay, cx, top + h0 / 2 + 8, 120, CORAL_INK, { weight: 700, align: 'center', alpha: a2 });
+        coLines.forEach((s, j) => text(ctx, s, cx, top + h0 / 2 + (coLines.length > 1 ? 82 : 96) + j * 70, coSize, C.ink, { weight: 700, align: 'center', alpha: a2 }));
       }
     }
   } else {
@@ -380,7 +387,7 @@ function drawBoard(ctx, scenario, t, L) {
         const na = Math.min(1, Math.max(0, (g - .6) * 2.5)) * (1 - win(t, B4.morph[0], B4.morph[0] + .3));
         if (na > 0) text(ctx, amounts[i].toFixed(1) + 'M', cx, base - full - 26, 76, '#f2f5f8', { weight: 700, align: 'center', alpha: na });
         const st = L.funnelStages[i], lines = Array.isArray(st) ? st : [st];
-        lines.forEach((ln, j) => text(ctx, ln, cx, base + 88 + j * 64 + (L.dealsUnit === 'deals' && i % 2 === 1 ? 56 : 0), 58, '#d4dce6', { weight: 500, align: 'center', alpha: ta }));
+        lines.forEach((ln, j) => text(ctx, ln, cx, base + 88 + j * 64, L.dealsUnit === 'deals' ? 54 : 58, '#d4dce6', { weight: 500, align: 'center', alpha: ta })); // review 3: one row, one height
       }
       if (t >= B4.morph[0]) {
         for (let i = 0; i < n6; i++) {
@@ -505,19 +512,7 @@ function drawBoard(ctx, scenario, t, L) {
           ctx.restore();
         }
       });
-      // more cards continue below the visible area (clipped at the board edge) so each column reads as a long list
-      const extra = [[0, 9], [1, 9], [2, 9], [3, 8]];
-      const landed = win(t, B4.fly + 22 * B4.flyStep + B4.flyDur - .3, B4.fly + 22 * B4.flyStep + B4.flyDur + .2);
-      extra.forEach(([col, m]) => {
-        const start = col === 3 ? 1 : colCount[col] - (col === 0 ? 1 : 0);
-        for (let e = 0; e < m; e++) {
-          const [x, y0, w, h] = layout(col, start + e);
-          const y = y0 - SD * scr;
-          if (y > BH || y + h < clipTop) continue;
-          if (col === 3) drawDeal(x, y, w, h, lerpColor(C.mint, '#ffffff', .55), C.mint, landed * slideIn);
-          else drawDeal(x, y, w, h, lerpColor(PC[col], '#ffffff', .55), PC[col], landed * slideIn);
-        }
-      });
+      // review 3: no filler cards — the slide holds exactly the funnel's deals (22 after the lost one drops out, plus 1 Closed Won)
       const km = win(t, B4.mint, B4.mint + .8);
       if (km > 0) {
         const [tx, ty, tw, th] = layout(3, 0);
@@ -1094,17 +1089,40 @@ function ReadoutBody({ id, L, t }) {
     </div>
   </>;
   if (id === 'dialog') {
-    // 03: essential summary 「可更新 3 筆」 + one 「全部套用」 button; the cursor glides onto the button and clicks it.
+    // review 3 item 3: a checklist dialog — one checkbox per suggested update plus 「全選」, then 「略過」 / 「套用」.
+    // 2026-12-17 (t362u): animated on the capture clock — the rows tick one by one, the counter, 「全選」 and the button label
+    // follow the ticks, then the cursor presses 「全部套用」. Capture override (static): window.__opSuggestState = 'some' | 'all'.
     const k = win(t, B2.cursor[1], B2.cursor[2]), vis = win(t, B2.cursor[0], B2.cursor[1]);
     const pressed = t >= B2.click && t < B2.click + .25;
-    return <div className="sales-dialog">
-      <b className="sales-line">{L.updTitle}<span className="sales-count">{L.updCount}</span></b>
-      <span className={'sales-apply' + (pressed ? ' is-pressed' : '')}>{L.applyAll}
-        <svg className="sales-cursor" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"
-          style={{ opacity: vis, transform: 'translate(' + ((1 - k) * 70).toFixed(1) + 'px,' + ((1 - k) * 46).toFixed(1) + 'px) scale(' + (pressed ? .86 : 1) + ')' }}>
-          <path d="M3 2l15 9.5-6.6 1.3 3.9 7.4-2.6 1.4-3.9-7.5L4 18.6z" fill="#303945" stroke="#fff" strokeWidth="1.6" strokeLinejoin="round" />
-        </svg>
-      </span>
+    const state = typeof window !== 'undefined' && window.__opSuggestState;
+    const prog = B2.pick.map((a) => state ? (state === 'some' ? 0 : 1) : win(t, a, a + B2.pickTick));
+    if (state === 'some') { prog[0] = 1; prog[1] = 1; }
+    else if (!state) prog[0] = 1; // row 1 is already ticked when the dialog appears (已選 1 / 3)
+    const ticked = prog.map((p) => p >= .5);
+    const n = ticked.filter(Boolean).length, all = n === ticked.length;
+    const allP = Math.min(...prog), partP = n > 0 && !all ? 1 : 0;
+    const pop = (p) => ({ opacity: p, transform: 'scale(' + (.6 + .4 * p).toFixed(3) + ')' });
+    const Box = ({ on, part, p = 1, q = 1 }) => <i className={'sales-check' + (on ? ' is-on' : '') + (part ? ' is-part' : '')} aria-hidden="true">
+      {on && <svg viewBox="0 0 12 12" width="10" height="10" style={pop(p)}><path d="M2.4 6.2l2.3 2.3 4.9-5" fill="none" stroke="#fff" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" /></svg>}
+      {part && <svg viewBox="0 0 12 12" width="10" height="10" style={pop(q)}><path d="M3 6h6" stroke="#fff" strokeWidth="1.9" strokeLinecap="round" /></svg>}
+    </i>;
+    // 「全選」: empty → dash while some rows are ticked → check when every row is ticked.
+    const allOn = allP > 0, allPart = !allOn && partP > 0;
+    return <div className="sales-pick" role="dialog" aria-label={L.pickTitle}>
+      <b className="sales-pick-title">{L.pickTitle}</b>
+      <div className="sales-pick-all"><Box on={allOn} part={allPart} p={allP} /><span>{L.selectAll}</span><small>{L.pickCount(n)}</small></div>
+      <ul className="sales-pick-rows">
+        {L.updRows.map(([co, what], i) => <li key={co} className={ticked[i] ? 'is-on' : undefined}><Box on={ticked[i]} p={Math.min(1, prog[i] * 2)} /><b>{co}</b><span>{what}</span></li>)}
+      </ul>
+      <div className="sales-pick-actions">
+        <span className="sales-skip">{L.skip}</span>
+        <span className={'sales-apply' + (pressed ? ' is-pressed' : '')}>{all ? L.applyAll : n > 0 ? L.applySome(n) : L.applySome(1)}
+          <svg className="sales-cursor" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"
+            style={{ opacity: vis, transform: 'translate(' + ((1 - k) * 70).toFixed(1) + 'px,' + ((1 - k) * 46).toFixed(1) + 'px) scale(' + (pressed ? .86 : 1) + ')' }}>
+            <path d="M3 2l15 9.5-6.6 1.3 3.9 7.4-2.6 1.4-3.9-7.5L4 18.6z" fill="#303945" stroke="#fff" strokeWidth="1.6" strokeLinejoin="round" />
+          </svg>
+        </span>
+      </div>
     </div>;
   }
   if (id === 'applied') return <>
@@ -1127,6 +1145,19 @@ function ReadoutBody({ id, L, t }) {
   </>;
   return null;
 }
+// Mobile layout branch (max-width 650px), used only for the mobile 03 dialog exit.
+function useMobileLayout() {
+  const query = '(max-width: 650px)';
+  const [mobile, setMobile] = useState(() => typeof window !== 'undefined' && window.matchMedia(query).matches);
+  useEffect(() => {
+    const mq = window.matchMedia(query);
+    const change = () => setMobile(mq.matches);
+    change();
+    mq.addEventListener('change', change);
+    return () => mq.removeEventListener('change', change);
+  }, []);
+  return mobile;
+}
 function SalesReadout({ clock, L }) {
   // Polls the shared clock (written by Rig each frame) and re-renders only when the visible readout changes.
   const [shown, setShown] = useState([]);
@@ -1135,16 +1166,18 @@ function SalesReadout({ clock, L }) {
     let raf;
     const tick = () => {
       const list = readoutAt(clock.scenario, clock.t).filter(([, o]) => o > .01).map(([id, o]) => [id, Math.round(o * 20) / 20]);
-      const live = clock.scenario === 2 && clock.t > B2.cursor[0] - .1 && clock.t < B2.click + .4 ? Math.round(clock.t * 30) : 0; // 03 cursor frames
-      const key = clock.scenario + '|' + live + '|' + list.map((x) => x.join(':')).join(',');
+      const live = clock.scenario === 2 && clock.t > B2.dialog - .05 && clock.t < B2.dialogOut[1] + .05 ? Math.round(clock.t * 30) : 0; // 03 cursor + checklist tick frames (2026-12-17)
+      const key = clock.scenario + '|' + live + '|' + list.map((x) => x.join(':')).join(',') + '|' + (window.__opSuggestState || ''); // review 3: capture override for the 03 checklist
       if (key !== last.current) { last.current = key; setShown(list); }
       raf = requestAnimationFrame(tick);
     };
     tick();
     return () => cancelAnimationFrame(raf);
   }, [clock]);
+  // 2026-12-17 mobile round 2: on phones the 03 dialog shrinks away (scale) as it leaves, instead of only fading. Desktop unchanged.
+  const mobile = useMobileLayout();
   return <>{shown.map(([id, o]) => <div key={id} className={'case-readout sales-readout sales-readout--' + id}
-    style={{ opacity: o, transform: 'translateY(' + ((1 - o) * 8).toFixed(1) + 'px)' }}>
+    style={mobile && id === 'dialog' ? { opacity: o, transform: 'scale(' + (.6 + .4 * o).toFixed(3) + ')', transformOrigin: '50% 100%' } : { opacity: o, transform: 'translateY(' + ((1 - o) * 8).toFixed(1) + 'px)' }}>
     <ReadoutBody id={id} L={L} t={clock.t} />
   </div>)}</>;
 }

@@ -56,6 +56,15 @@ export default function OfficeTour() {
   const [deckTick, setDeckTick] = useState(0);
   const [navSlot, setNavSlot] = useState(null);
   const [atCases, setAtCases] = useState(false);
+  const [casePack, setCasePack] = useState(() => {
+    try { return new URLSearchParams(location.search).get('pack') === 'sales' ? 'sales' : 'hr'; }
+    catch { return 'hr'; }
+  });
+  useEffect(() => {
+    const onPack = (event) => setCasePack(event.detail);
+    window.addEventListener('op:pack-change', onPack);
+    return () => window.removeEventListener('op:pack-change', onPack);
+  }, []);
   const [built, setBuilt] = useState(false);
   const [buildStage, setBuildStage] = useState('idle');
   const [appSpec,setAppSpec]=useState(freshSpec);
@@ -183,6 +192,11 @@ export default function OfficeTour() {
   }, [phase, chapter, visible, reduced, narrow, budgetStart]);
 
   const jumpToCases = () => document.getElementById('usecases')?.scrollIntoView({ behavior: reduced ? 'instant' : 'smooth', block: 'start' });
+  const openPack = (id) => {
+    window.dispatchEvent(new CustomEvent('op:open-pack', { detail: id }));
+    jumpToCases();
+  };
+  const jumpToFooter = () => window.scrollTo({ top: document.documentElement.scrollHeight, behavior: reduced ? 'instant' : 'smooth' });
   useEffect(() => { setHovered(null); setAutoAgent(0); setDeckTick(0); }, [chapter, phase]);
   useEffect(() => {
     if (phase !== 'tour' || chapter !== 0 || hovered !== null || !visible || reduced) return;
@@ -257,10 +271,11 @@ export default function OfficeTour() {
       {phase === 'wide' && <button className="office-click-stage" onClick={begin} aria-label="點擊任意位置，進入電腦螢幕"><span>Click anywhere to begin <i>↗</i></span></button>}
       {phase === 'flight' && <button className="flight-skip" onClick={done}>略過開場 ↗</button>}
       {phase === 'tour' && navSlot && createPortal(<>
-        {chapters.map((c, i) => <button key={chapterIds[i]} onClick={() => jump(i)} aria-current={chapter === i && !atCases ? 'step' : undefined}>
+        {chapters.slice(0, -1).map((c, i) => <button key={chapterIds[i]} onClick={() => jump(i)} aria-current={chapter === i && !atCases ? 'step' : undefined}>
           <b>{c.name}</b>
         </button>)}
-        {SHOW_CASE_STUDIES && <button key="usecases" onClick={jumpToCases} aria-current={atCases ? 'step' : undefined}><b>{t.caseStudies}</b></button>}
+        {SHOW_CASE_STUDIES && t.packTabs.map(([id, label]) => <button key={`pack-${id}`} onClick={() => openPack(id)} aria-current={atCases && casePack === id ? 'step' : undefined}><b>{label}</b></button>)}
+        <button key="book" onClick={jumpToFooter}><b>{chapters[chapters.length - 1].name}</b></button>
       </>, navSlot)}
       {phase === 'tour' && <>
         <div className="office-narrative">

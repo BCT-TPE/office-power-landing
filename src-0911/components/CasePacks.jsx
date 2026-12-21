@@ -99,6 +99,7 @@ export default function CasePacks({ lang }) {
 
   // Picking a scenario by hand plays it from the start; the walkthrough then keeps advancing from there.
   const choose = (next) => { setActive(next); setReplay((n) => n + 1); };
+  const switchRef = useRef();
   const switchPack = (id) => {
     if (id === live.id) return;
     setReady(false);
@@ -106,6 +107,15 @@ export default function CasePacks({ lang }) {
     setActive(0);
     setReplay((n) => n + 1);
   };
+  switchRef.current = switchPack;
+  useEffect(() => {
+    const open = (event) => switchRef.current?.(event.detail);
+    window.addEventListener('op:open-pack', open);
+    return () => window.removeEventListener('op:open-pack', open);
+  }, []);
+  useEffect(() => {
+    window.dispatchEvent(new CustomEvent('op:pack-change', { detail: packId }));
+  }, [packId]);
   const advance = () => { if (!reduced) setActive((current) => (current + 1) % count); };
 
   const scenario = live.scenarios[active];
@@ -116,7 +126,6 @@ export default function CasePacks({ lang }) {
   return <ScenarioClock active scenario={active} replay={replay} playing={playing} onComplete={advance} entry={entry} reduced={reduced} durations={packDurations[live.id]}>
     <div className="use-case-explorer case-journey" ref={editorial}>
       <div className={`case-stage case-stage--${scenario.visual} case-pack--${live.id}`} ref={stage}>
-        <div className="case-grid" aria-hidden="true" />
         <CaseScene key={live.id} pack={live.id} onReadyChange={setReady} kind={scenario.visual} progress={index} entry={entry} reduced={reduced} fallbackReady={fallbackReady} fallbackLoading={fallbackLoading} lang={lang} />
         <div className="case-editorial">
           <header className="case-masthead">

@@ -38,6 +38,7 @@ export const copy = {
     loading: 'Preparing your workspace…',
     noWebGL: ['This device can\u2019t show 3D.', 'Keep scrolling to explore each team\u2019s apps.'],
     caseStudies: 'Use Case',
+    packTabs: [['hr', 'HR Pack'], ['sales', 'Sales Pack']],
     chaptersNav: 'Chapters',
 
     chapters: [
@@ -162,12 +163,13 @@ export const copy = {
     loading: '正在載入工作空間…',
     noWebGL: ['此裝置無法顯示 3D。', '仍可捲動探索每個部門的應用。'],
     caseStudies: '實際案例',
+    packTabs: [['hr', 'HR Pack'], ['sales', 'Sales Pack']],
     chaptersNav: '章節導覽',
 
     chapters: [
       { label: 'THE CONTROL PLANE', title: '一個平台，\n管好 AI 員工的一生。', description: '從建立第一位 Agent，到整個團隊一起運作。每一次調度、每一份知識、每一次升級，都在你的掌握之中。', name: 'Agent 管理' },
       { label: 'BUILD YOUR WORKFORCE', title: '建立、部署、治理——\n都在同一個畫面。', description: '說出你需要的系統，AI 團隊協作建立。從介面、流程到權限，一次準備好。', name: '建立App' },
-      { label: 'WORDS BECOME WORK', title: '簡單幾句話，\nAI 員工幫你完成。', description: '說出需求，Agent 接下任務。讀取資料、整理表單、送出審核，在同一段對話裡完成。', name: '一句話完成任務' },
+      { label: 'WORDS BECOME WORK', title: '簡單幾句話，\nAI 員工幫你完成。', description: '說出需求，Agent 接下任務。讀取資料、整理表單、送出審核，在同一段對話裡完成。', name: '一句搞定' },
       { label: 'MEET YOUR TEAM', title: '啟用整個部門的 AI。', description: '人資、財務、業務，各有專長，共享同一個協作平台。讓每個部門，都有一位真正能工作的 AI 員工。', name: '多部門 Agent' },
       { label: 'FINOPS CONTROL', title: '每一筆 AI 費用，\n都在掌握之中。', description: '即時掌握用量，設定預算上限。達到限額，全員暫停，讓成本不再失控。', name: '資金控管' },
       { label: 'READY TO WORK', title: '從想法到上線，\n只要 15 分鐘。', description: '建立、發布、部署、治理、優化。把複雜留給平台，讓你的 AI 員工準備好開始工作。', name: '立即預約' },
