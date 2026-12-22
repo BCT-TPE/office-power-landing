@@ -205,3 +205,8 @@ html[data-lang=en] .case-description{line-height:1.65;max-width:430px}
  .sales-pick-rows{gap:3px}
  .sales-pick-actions .sales-apply,.sales-pick-actions .sales-skip{padding-top:6px;padding-bottom:6px}
 }
+
+.sales-readout .sales-readout-note{display:block;font-size:13px;line-height:1.8;font-weight:500;color:#6f7d90;opacity:.7}
+.sales-readout .sales-readout-email{display:block;font-size:13px;line-height:1.8;font-weight:500;color:#56657a}
+.sales-readout-kpis>.sales-readout-note{margin-top:2px;text-align:right}
+@media (max-width:650px){.sales-readout-kpis>.sales-readout-note{grid-column:1/-1}}

@@ -40,6 +40,7 @@ const TEXT = {
     deals: ['科技公司', '生醫公司', '物流公司'],
     appliedLine: '商機已更新', warnSub: '尚未建立期別', wonUnit: '成交', catUnit: '類', dealUnit: '筆',
     legend: [['進行中商機', 23], ['合約審閱', 4], ['待用印', 2], ['待開票', 3]],
+    readoutNote: '情境示意', emailCopied: '已複製 Email',
   },
   en: {
     pipeline: 'Pipeline overview', pipelineValue: 'Open pipeline value',
@@ -62,6 +63,7 @@ const TEXT = {
     deals: ['Tech company', 'Biotech company', 'Logistics company'],
     appliedLine: 'Deals updated', warnSub: 'No instalment schedule yet', wonUnit: 'won', catUnit: '', dealUnit: '',
     legend: [['Open opportunities', 23], ['Contract review', 4], ['Awaiting seal', 2], ['Invoice to issue', 3]],
+    readoutNote: 'Illustrative scenario', emailCopied: 'Email copied',
   },
 };
 
@@ -434,12 +436,12 @@ function drawBoard(ctx, scenario, t, L) {
       ctx.restore();
     }
     const cw = 384, gap = 12, cx0 = (BW - (4 * cw + 3 * gap)) / 2, top = 190, hdrB = 392;
+    // review 4 (2026-12-21): with the Priority label + dots gone, the cards move up by HDR_GAP so they sit ~40 px under
+    // the colour bars; the later scroll (and the 「下載簡報」 button) shift by the same amount, so the scrolled end frame is unchanged.
+    const HDR_GAP = 150;
     const slideIn = win(t, B4.slideIn[0], B4.slideIn[1]);
-    const scr = swin(t, B4.scroll), SD = 320; // content scrolls up by SD
+    const scr = swin(t, B4.scroll), SD = 320 - HDR_GAP; // content scrolls up by SD (review 4: less scroll, the header gap is gone)
     const clipTop = 160;
-    const dotN = [3, 2, 1];
-    const PRIO_LABEL_SIZE = 44, PRIO_LABEL_BASE = 98; // moved up with the dots (2026-12-15: closer to the colour bar)
-    const PRIO_DOT_Y = 136;
     if (slideIn > 0) {
       ctx.save(); ctx.globalAlpha = slideIn;
       ctx.beginPath(); ctx.rect(0, clipTop, BW, mix(BH, 734, scr) - clipTop); ctx.clip();
@@ -448,16 +450,8 @@ function drawBoard(ctx, scenario, t, L) {
         const x = cx0 + i * (cw + gap), ty = top - SD * scr;
         ctx.fillStyle = '#46525f'; rr(ctx, x, ty, cw, 2400, 28); ctx.fill();
         ctx.fillStyle = col; rr(ctx, x + 24, ty, cw - 48, 14, 7); ctx.fill();
-        // column header text removed (2026-12-15 user request); accent bar, priority dots and spacing kept
-        if (i < 3) {
-          // priority dots under the column header: High 3, Act 2, Pursue 1; Closed Won none
-          const n = 3 - i, dr = 17, dg = 14;
-          const tot = n * 2 * dr + (n - 1) * dg;
-          ctx.fillStyle = col;
-          for (let d = 0; d < n; d++) { ctx.beginPath(); ctx.arc(x + cw / 2 - tot / 2 + dr + d * (2 * dr + dg), ty + PRIO_DOT_Y, dr, 0, Math.PI * 2); ctx.fill(); }
-          // small "Priority" label centred above the dots (2026-12-15 user request)
-          text(ctx, 'Priority', x + cw / 2, ty + PRIO_LABEL_BASE, PRIO_LABEL_SIZE, '#e2e7ed', { weight: 500, align: 'center' });
-        }
+        // column header text removed (2026-12-15 user request); review 4 (2026-12-21): the "Priority" label and the
+        // 1–3 priority dots are removed too — the column colour alone shows priority (no repeated cue)
       });
       ctx.restore();
     }
@@ -470,7 +464,7 @@ function drawBoard(ctx, scenario, t, L) {
       const cgap = 14, chh = 88, pitch = chh + cgap;
       const layout = (col, slot) => {
         const x = cx0 + col * (cw + gap);
-        return [x + 40, hdrB + 10 + slot * pitch, cw - 80, chh];
+        return [x + 40, hdrB + 10 - HDR_GAP + slot * pitch, cw - 80, chh];
       };
       const deals = [];
       for (let i = 0; i < n6; i++) for (let j = 0; j < counts[i]; j++) deals.push([i, j]);
@@ -523,7 +517,7 @@ function drawBoard(ctx, scenario, t, L) {
       // 「下載簡報」 button at the bottom of the slide content, revealed by the scroll
       if (scr > 0) {
         const pressed = t >= B4.click2 && t < B4.click2 + .35;
-        const bw2 = 560, bh2 = 104, bx = BW / 2 - bw2 / 2, byy = 1070 - SD * scr, dy = pressed ? 10 : 0;
+        const bw2 = 560, bh2 = 104, bx = BW / 2 - bw2 / 2, byy = 1070 - HDR_GAP - SD * scr, dy = pressed ? 10 : 0;
         ctx.save();
         if (!pressed) { ctx.save(); ctx.fillStyle = '#0f151d'; rr(ctx, bx, byy + 8, bw2, bh2, 36); ctx.fill(); ctx.restore(); }
         ctx.shadowColor = 'rgba(0,0,0,.55)'; ctx.shadowBlur = pressed ? 6 : 30; ctx.shadowOffsetY = pressed ? 2 : 14;
@@ -1071,6 +1065,8 @@ function readoutAt(scenario, t) {
   return [];
 }
 function ReadoutBody({ id, L, t }) {
+  // review 4 (2026-12-21) N2: every Sales result card (01 KPI, 02, 03 done, 04 warning, 05 done) carries the HR readout's 「情境示意」 note (same <small> line as HR).
+  const note = <small className="sales-readout-note">{L.readoutNote}</small>;
   const KT = { blue: C.blue, amber: C.amber, lavender: C.lavender, mint: C.mint };
   // 2026-12-16 user markup: one KPI per row; t352u: colour swatch + label first, number on the right of the text
   if (id === 'kpi') return <div className="sales-readout-kpis">
@@ -1078,6 +1074,7 @@ function ReadoutBody({ id, L, t }) {
       <span><i style={{ background: KT[tone] }} />{label}</span>
       <strong>{value}</strong>
     </div>)}
+    {note}
   </div>;
   // 2026-12-16 t351u: two lines of plain explanatory text — no tag pill, no bold, no big number; 90% moves into line 2.
   // 2026-12-16 t353u: big 90% back on the left (same design as before t351u); the two plain text lines stay on its right, inline 90% removed.
@@ -1086,6 +1083,7 @@ function ReadoutBody({ id, L, t }) {
     <div className="sales-readout-text">
       <p>{L.followUp}・{L.deals[0]}</p>
       <p>{L.cardStage}</p>
+      {note}
     </div>
   </>;
   if (id === 'dialog') {
@@ -1127,7 +1125,7 @@ function ReadoutBody({ id, L, t }) {
   }
   if (id === 'applied') return <>
     <strong>3<small>{L.dealUnit}</small></strong>
-    <span><b className="sales-line">{ICON.check}{L.applied}</b><small>{L.appliedLine}</small></span>
+    <span><b className="sales-line">{ICON.check}{L.applied}</b><small>{L.appliedLine}</small>{note}</span>
   </>;
   if (id === 'inst') return <div className="sales-readout-rows">
     {L.inst.map((c) => <div key={c.date}>
@@ -1137,11 +1135,11 @@ function ReadoutBody({ id, L, t }) {
   </div>;
   if (id === 'warn') return <>
     <strong>{L.tileDay === '18' ? '12/18' : L.tileDay}<small>{L.wonUnit}</small></strong>
-    <span><em className={'sales-tag ' + TAG.coral}>{ICON.bell}{L.warnPill}</em>{L.warnCo}<small>{L.warnSub}</small></span>
+    <span><em className={'sales-tag ' + TAG.coral}>{ICON.bell}{L.warnPill}</em>{L.warnCo}<small>{L.warnSub}</small>{note}</span>
   </>;
   if (id === 'done') return <>
     <strong>4<small>{L.catUnit}</small></strong>
-    <span><b className="sales-line">{ICON.check}{L.dlDone}</b><small>{L.slideTitle}</small></span>
+    <span><b className="sales-line">{ICON.check}{L.dlDone}</b><small>{L.slideTitle}</small><small className="sales-readout-email">{L.emailCopied}</small>{note}</span>
   </>;
   return null;
 }
