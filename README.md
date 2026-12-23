@@ -26,3 +26,25 @@ Set `BASE_PATH` when deploying below a URL prefix:
 ```bash
 BASE_PATH=/office-power/ npm run build
 ```
+
+## Deploy to production
+
+Production is https://officepower.bahwancybertek.com, served by CloudFront from S3.
+
+1. Push the version to deploy to `main`.
+2. In GitHub, open **Actions** > **Deploy to production (S3 + CloudFront)**.
+3. Click **Run workflow** and keep the branch set to `main`.
+
+The workflow runs `scripts/deploy-s3.sh`, which builds the site, uploads it to
+S3, clears the CloudFront cache, and checks that the live files match the build.
+To roll back, revert the commit on `main` and run the workflow again.
+
+The workflow reads `AWS_DEPLOY_ROLE_ARN`, `S3_BUCKET`, and
+`CLOUDFRONT_DISTRIBUTION_ID` from the secrets of the `aws-production`
+environment.
+
+To preview a deployment from your machine without changing anything:
+
+```bash
+S3_BUCKET=<bucket> CLOUDFRONT_DISTRIBUTION_ID=<id> SITE_URL=https://officepower.bahwancybertek.com scripts/deploy-s3.sh --dry-run
+```
