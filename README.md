@@ -43,8 +43,21 @@ The workflow reads `AWS_DEPLOY_ROLE_ARN`, `S3_BUCKET`, and
 `CLOUDFRONT_DISTRIBUTION_ID` from the secrets of the `aws-production`
 environment.
 
-To preview a deployment from your machine without changing anything:
+### Deploy from your machine
+
+Create `.env.deploy` in the project root once. Git ignores this file.
 
 ```bash
-S3_BUCKET=<bucket> CLOUDFRONT_DISTRIBUTION_ID=<id> SITE_URL=https://officepower.bahwancybertek.com scripts/deploy-s3.sh --dry-run
+S3_BUCKET=<bucket>
+CLOUDFRONT_DISTRIBUTION_ID=<id>
+SITE_URL=https://officepower.bahwancybertek.com
 ```
+
+Then deploy the files in your working directory, including uncommitted changes:
+
+```bash
+npm run deploy
+```
+
+If the AWS login has expired, run `aws sso login` first. To see what would be
+uploaded without changing anything, run `npm run deploy -- --dry-run`.

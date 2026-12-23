@@ -1,8 +1,13 @@
 #!/usr/bin/env bash
-# Usage: S3_BUCKET=... CLOUDFRONT_DISTRIBUTION_ID=... SITE_URL=https://... scripts/deploy-s3.sh [--dry-run]
+# Usage: npm run deploy [-- --dry-run]
+# Reads S3_BUCKET, CLOUDFRONT_DISTRIBUTION_ID and SITE_URL from the environment, or from .env.deploy.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
+# The file is skipped when S3_BUCKET is already set, so it cannot redirect an explicit target to production.
+if [ -z "${S3_BUCKET:-}" ] && [ -f .env.deploy ]; then
+  . ./.env.deploy
+fi
 : "${S3_BUCKET:?S3_BUCKET is required}"
 : "${CLOUDFRONT_DISTRIBUTION_ID:?CLOUDFRONT_DISTRIBUTION_ID is required}"
 : "${SITE_URL:?SITE_URL is required}"
@@ -18,7 +23,13 @@ s3() {
   if "$dry_run"; then aws s3 "$@" --dryrun; else aws s3 "$@" --no-progress; fi
 }
 
-echo "==> Building $(git rev-parse --short HEAD)"
+if ! aws sts get-caller-identity >/dev/null; then
+  echo "AWS login is missing or expired. Run: aws sso login" >&2
+  exit 1
+fi
+
+version=$(git describe --always --dirty)
+echo "==> Building $version"
 # BASE_PATH is for GitHub Pages; CloudFront serves this site from the domain root.
 env -u BASE_PATH npm run build
 
@@ -52,4 +63,4 @@ for file in dist/index.html dist/assets/*; do
     exit 1
   fi
 done
-echo "==> Deployed $(git rev-parse --short HEAD) to $SITE_URL"
+echo "==> Deployed $version to $SITE_URL"
