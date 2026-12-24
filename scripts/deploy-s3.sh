@@ -19,6 +19,19 @@ case "${1:-}" in
   *) echo "Unknown option: $1 (only --dry-run is supported)" >&2; exit 2 ;;
 esac
 
+# Production gets exactly what is on origin/release. A dry run changes nothing, so any branch may do one.
+if ! "$dry_run"; then
+  git fetch --quiet origin release
+  if [ "$(git rev-parse HEAD)" != "$(git rev-parse FETCH_HEAD)" ]; then
+    echo "Production deploys from origin/release only. Run: git switch release && git pull --ff-only" >&2
+    exit 1
+  fi
+  if [ -n "$(git status --porcelain --untracked-files=no)$(git ls-files --others --exclude-standard -- public src-0911)" ]; then
+    echo "Uncommitted changes would be deployed. Merge them into release through a pull request first." >&2
+    exit 1
+  fi
+fi
+
 s3() {
   if "$dry_run"; then aws s3 "$@" --dryrun; else aws s3 "$@" --no-progress; fi
 }
